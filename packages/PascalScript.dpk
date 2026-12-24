@@ -1,0 +1,51 @@
+package PascalScript;
+
+{$DESCRIPTION 'Pascal Script: runs scripts in Pascal inside a program'}
+
+requires
+  rtl,
+  vcl,
+  dbrtl,
+  designide;
+
+contains
+  uPSC_DB in '../src/uPSC_DB.pas',
+  uPSC_buttons in '../src/uPSC_buttons.pas',
+  uPSC_classes in '../src/uPSC_classes.pas',
+  uPSC_controls in '../src/uPSC_controls.pas',
+  uPSC_dateutils in '../src/uPSC_dateutils.pas',
+  uPSC_dll in '../src/uPSC_dll.pas',
+  uPSC_extctrls in '../src/uPSC_extctrls.pas',
+  uPSC_forms in '../src/uPSC_forms.pas',
+  uPSC_graphics in '../src/uPSC_graphics.pas',
+  uPSC_menus in '../src/uPSC_menus.pas',
+  uPSC_std in '../src/uPSC_std.pas',
+  uPSC_stdctrls in '../src/uPSC_stdctrls.pas',
+  uPSCompiler in '../src/uPSCompiler.pas',
+  uPSComponent in '../src/uPSComponent.pas',
+  uPSComponentExt in '../src/uPSComponentExt.pas',
+  uPSComponent_Controls in '../src/uPSComponent_Controls.pas',
+  uPSComponent_DB in '../src/uPSComponent_DB.pas',
+  uPSComponent_Default in '../src/uPSComponent_Default.pas',
+  uPSComponent_Forms in '../src/uPSComponent_Forms.pas',
+  uPSComponent_StdCtrls in '../src/uPSComponent_StdCtrls.pas',
+  uPSDebugger in '../src/uPSDebugger.pas',
+  uPSDisassembly in '../src/uPSDisassembly.pas',
+  uPSPreProcessor in '../src/uPSPreProcessor.pas',
+  uPSR_DB in '../src/uPSR_DB.pas',
+  uPSR_buttons in '../src/uPSR_buttons.pas',
+  uPSR_classes in '../src/uPSR_classes.pas',
+  uPSR_controls in '../src/uPSR_controls.pas',
+  uPSR_dateutils in '../src/uPSR_dateutils.pas',
+  uPSR_dll in '../src/uPSR_dll.pas',
+  uPSR_extctrls in '../src/uPSR_extctrls.pas',
+  uPSR_forms in '../src/uPSR_forms.pas',
+  uPSR_graphics in '../src/uPSR_graphics.pas',
+  uPSR_menus in '../src/uPSR_menus.pas',
+  uPSR_std in '../src/uPSR_std.pas',
+  uPSR_stdctrls in '../src/uPSR_stdctrls.pas',
+  uPSRuntime in '../src/uPSRuntime.pas',
+  uPSUtils in '../src/uPSUtils.pas',
+  PascalScriptArtiReg in '../design/PascalScriptArtiReg.pas';
+
+end.

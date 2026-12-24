@@ -1,0 +1,5049 @@
+diff --git a/src/PascalScriptFPC.inc b/src/PascalScriptFPC.inc
+index 269a9d2..71bb850 100644
+--- a/src/PascalScriptFPC.inc
++++ b/src/PascalScriptFPC.inc
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+   {.$DEFINE FPC_UNICODE}
+ 
+   {$IFDEF FPC_UNICODE}
+@@ -7,7 +8,12 @@
+     {$MODE DELPHI}
+   {$ENDIF}
+ 
+-  {$IF (defined(cpuaarch64) or defined(cpuarm))}
++  { Changed for Arti Studio on 2026-12-24: uPSUnixCall64.inc makes the calls on 64-bit Unix. The RTTI
++    of Free Pascal 3.2 cannot, without libffi. }
++  {$IF defined(UNIX) and (defined(cpuaarch64) or defined(cpux86_64))}
++    {$DEFINE PS_UNIXCALL64}
++  {$IFEND}
++  {$IF (defined(cpuaarch64) or defined(cpuarm)) and not defined(PS_UNIXCALL64)}
+     {$DEFINE USEINVOKECALL}
+   {$IFEND}
+ 
+diff --git a/src/uPSC_DB.pas b/src/uPSC_DB.pas
+index 9aedadd..3d77130 100644
+--- a/src/uPSC_DB.pas
++++ b/src/uPSC_DB.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ { Compiletime DB support }
+ Unit uPSC_DB;
+ {
+@@ -39,11 +40,6 @@ procedure SIRegisterTPARAMS(CL: TPSPascalCompiler);
+ procedure SIRegisterTPARAM(CL: TPSPascalCompiler);
+ procedure SIRegisterTGUIDFIELD(CL: TPSPascalCompiler);
+ procedure SIRegisterTVARIANTFIELD(CL: TPSPascalCompiler);
+-procedure SIRegisterTREFERENCEFIELD(CL: TPSPascalCompiler);
+-procedure SIRegisterTDATASETFIELD(CL: TPSPascalCompiler);
+-procedure SIRegisterTARRAYFIELD(CL: TPSPascalCompiler);
+-procedure SIRegisterTADTFIELD(CL: TPSPascalCompiler);
+-procedure SIRegisterTOBJECTFIELD(CL: TPSPascalCompiler);
+ procedure SIRegisterTGRAPHICFIELD(CL: TPSPascalCompiler);
+ procedure SIRegisterTMEMOFIELD(CL: TPSPascalCompiler);
+ procedure SIRegisterTBLOBFIELD(CL: TPSPascalCompiler);
+@@ -71,9 +67,6 @@ procedure SIRegisterTSTRINGFIELD(CL: TPSPascalCompiler);
+ procedure SIRegisterTFIELD(CL: TPSPascalCompiler);
+ procedure SIRegisterTLOOKUPLIST(CL: TPSPascalCompiler);
+ procedure SIRegisterTFIELDS(CL: TPSPascalCompiler);
+-procedure SIRegisterTFIELDLIST(CL: TPSPascalCompiler);
+-procedure SIRegisterTFIELDDEFLIST(CL: TPSPascalCompiler);
+-procedure SIRegisterTFLATLIST(CL: TPSPascalCompiler);
+ procedure SIRegisterTINDEXDEFS(CL: TPSPascalCompiler);
+ procedure SIRegisterTINDEXDEF(CL: TPSPascalCompiler);
+ procedure SIRegisterTFIELDDEFS(CL: TPSPascalCompiler);
+@@ -160,11 +153,9 @@ With RegClassS(cl,'TComponent','TDataSet') do
+   RegisterMethod('procedure UpdateCursorPos');
+   RegisterMethod('procedure UpdateRecord');
+   RegisterMethod('function UpdateStatus: TUpdateStatus');
+-  RegisterProperty('AggFields', 'TFields', iptr);
+   RegisterProperty('BOF', 'Boolean', iptr);
+ //  RegisterProperty('Bookmark', 'TBookmarkStr', iptrw);
+   RegisterProperty('CanModify', 'Boolean', iptr);
+-  RegisterProperty('DataSetField', 'TDataSetField', iptrw);
+   RegisterProperty('DataSource', 'TDataSource', iptr);
+   RegisterProperty('DefaultFields', 'Boolean', iptr);
+   RegisterProperty('Designer', 'TDataSetDesigner', iptr);
+@@ -172,16 +163,13 @@ With RegClassS(cl,'TComponent','TDataSet') do
+   RegisterProperty('BlockReadSize', 'Integer', iptrw);
+   RegisterProperty('FieldCount', 'Integer', iptr);
+   RegisterProperty('FieldDefs', 'TFieldDefs', iptrw);
+-  RegisterProperty('FieldDefList', 'TFieldDefList', iptr);
+   RegisterProperty('Fields', 'TFields', iptr);
+-  RegisterProperty('FieldList', 'TFieldList', iptr);
+   RegisterProperty('FieldValues', 'Variant string', iptrw);
+   RegisterProperty('Found', 'Boolean', iptr);
+ {$IFDEF DELPHI6UP}
+   RegisterProperty('IsUnidirectional', 'Boolean', iptr);
+ {$ENDIF}
+   RegisterProperty('Modified', 'Boolean', iptr);
+-  RegisterProperty('ObjectView', 'Boolean', iptrw);
+   RegisterProperty('RecordCount', 'Integer', iptr);
+   RegisterProperty('RecNo', 'Integer', iptrw);
+   RegisterProperty('RecordSize', 'Word', iptr);
+@@ -299,49 +287,6 @@ With RegClassS(cl,'TField','TVariantField') do
+   end;
+ end;
+ 
+-procedure SIRegisterTREFERENCEFIELD(CL: TPSPascalCompiler);
+-Begin
+-With RegClassS(cl,'TDataSetField','TReferenceField') do
+-  begin
+-  RegisterProperty('ReferenceTableName', 'string', iptrw);
+-  end;
+-end;
+-
+-procedure SIRegisterTDATASETFIELD(CL: TPSPascalCompiler);
+-Begin
+-With RegClassS(cl,'TObjectField','TDataSetField') do
+-  begin
+-  RegisterProperty('NestedDataSet', 'TDataSet', iptr);
+-  RegisterProperty('IncludeObjectField', 'Boolean', iptrw);
+-  end;
+-end;
+-
+-procedure SIRegisterTARRAYFIELD(CL: TPSPascalCompiler);
+-Begin
+-With RegClassS(cl,'TObjectField','TArrayField') do
+-  begin
+-  end;
+-end;
+-
+-procedure SIRegisterTADTFIELD(CL: TPSPascalCompiler);
+-Begin
+-With RegClassS(cl,'TObjectField','TADTField') do
+-  begin
+-  end;
+-end;
+-
+-procedure SIRegisterTOBJECTFIELD(CL: TPSPascalCompiler);
+-Begin
+-With RegClassS(cl,'TField','TObjectField') do
+-  begin
+-  RegisterProperty('FieldCount', 'Integer', iptr);
+-  RegisterProperty('Fields', 'TFields', iptr);
+-  RegisterProperty('FieldValues', 'Variant Integer', iptrw);
+-  RegisterProperty('UnNamed', 'Boolean', iptr);
+-  RegisterProperty('ObjectType', 'string', iptrw);
+-  end;
+-end;
+-
+ procedure SIRegisterTGRAPHICFIELD(CL: TPSPascalCompiler);
+ Begin
+ With RegClassS(cl,'TBlobField','TGraphicField') do
+@@ -370,7 +315,6 @@ With RegClassS(cl,'TField','TBlobField') do
+   RegisterProperty('Transliterate', 'Boolean', iptrw);
+   RegisterProperty('BlobType', 'TBlobType', iptrw);
+ {$IFDEF DELPHI6UP}
+-  RegisterProperty('GraphicHeader', 'Boolean', iptrw);
+ {$ENDIF}
+   end;
+ end;
+@@ -579,7 +523,6 @@ With RegClassS(cl,'TComponent','TField') do
+   RegisterProperty('EditMask', 'string', iptrw);
+   RegisterProperty('EditMaskPtr', 'string', iptr);
+   RegisterProperty('FieldNo', 'Integer', iptr);
+-  RegisterProperty('FullName', 'string', iptr);
+   RegisterProperty('IsIndexField', 'Boolean', iptr);
+   RegisterProperty('IsNull', 'Boolean', iptr);
+   RegisterProperty('Lookup', 'Boolean', iptrw);
+@@ -593,7 +536,6 @@ With RegClassS(cl,'TComponent','TField') do
+   RegisterProperty('ValidChars', 'TFieldChars', iptrw);
+   RegisterProperty('Value', 'Variant', iptrw);
+   RegisterProperty('Alignment', 'TAlignment', iptrw);
+-  RegisterProperty('AutoGenerateValue', 'TAutoRefreshFlag', iptrw);
+   RegisterProperty('CustomConstraint', 'string', iptrw);
+   RegisterProperty('ConstraintErrorMessage', 'string', iptrw);
+   RegisterProperty('DefaultExpression', 'string', iptrw);
+@@ -654,37 +596,6 @@ With RegClassS(cl,'TObject','TFields') do
+   end;
+ end;
+ 
+-procedure SIRegisterTFIELDLIST(CL: TPSPascalCompiler);
+-Begin
+-With RegClassS(cl,'TFlatList','TFieldList') do
+-  begin
+-  RegisterMethod('function FieldByName(const Name: string): TField');
+-  RegisterMethod('function Find(const Name: string): TField');
+-  RegisterProperty('Fields', 'TField Integer', iptr);
+-  SetDefaultPropery('Fields');
+-  end;
+-end;
+-
+-procedure SIRegisterTFIELDDEFLIST(CL: TPSPascalCompiler);
+-Begin
+-With RegClassS(cl,'TFlatList','TFieldDefList') do
+-  begin
+-  RegisterMethod('function FieldByName(const Name: string): TFieldDef');
+-  RegisterMethod('function Find(const Name: string): TFieldDef');
+-  RegisterProperty('FieldDefs', 'TFieldDef Integer', iptr);
+-  end;
+-end;
+-
+-procedure SIRegisterTFLATLIST(CL: TPSPascalCompiler);
+-Begin
+-With RegClassS(cl,'TStringList','TFlatList') do
+-  begin
+-  RegisterMethod('constructor Create(ADataSet: TDataSet)');
+-  RegisterMethod('procedure Update');
+-  RegisterProperty('Dataset', 'TDataSet', iptr);
+-  end;
+-end;
+-
+ procedure SIRegisterTINDEXDEFS(CL: TPSPascalCompiler);
+ Begin
+ With RegClassS(cl,'TDefCollection','TIndexDefs') do
+@@ -706,14 +617,12 @@ Begin
+ With RegClassS(cl,'TNamedItem','TIndexDef') do
+   begin
+   RegisterMethod('constructor Create(Owner: TIndexDefs; const Name, Fields: string; Options: TIndexOptions)');
+-  RegisterProperty('FieldExpression', 'string', iptr);
+   RegisterProperty('CaseInsFields', 'string', iptrw);
+   RegisterProperty('DescFields', 'string', iptrw);
+   RegisterProperty('Expression', 'string', iptrw);
+   RegisterProperty('Fields', 'string', iptrw);
+   RegisterProperty('Options', 'TIndexOptions', iptrw);
+   RegisterProperty('Source', 'string', iptrw);
+-  RegisterProperty('GroupingLevel', 'Integer', iptrw);
+   end;
+ end;
+ 
+@@ -742,7 +651,6 @@ With RegClassS(cl,'TNamedItem','TFieldDef') do
+   RegisterMethod('function CreateField(Owner: TComponent; ParentField: TObjectField; const FieldName: string; CreateChildren: Boolean): TField');
+   RegisterMethod('function HasChildDefs: Boolean');
+   RegisterProperty('FieldClass', 'TFieldClass', iptr);
+-  RegisterProperty('FieldNo', 'Integer', iptrw);
+   RegisterProperty('InternalCalcField', 'Boolean', iptrw);
+   RegisterProperty('ParentDef', 'TFieldDef', iptr);
+   RegisterProperty('Required', 'Boolean', iptrw);
+@@ -779,9 +687,10 @@ procedure SIRegister_DB(Cl: TPSPascalCompiler);
+ Begin
+ cl.AddTypeS('TFieldType', '(ftUnknown, ftString, ftSmallint, ftInteger, ftWord, ftBoolean, ftFloat, ftCurrency, ftBCD, ftDate, ftTime, ftDateTime,'+
+     'ftBytes, ftVarBytes, ftAutoInc, ftBlob, ftMemo, ftGraphic, ftFmtMemo, ftParadoxOle, ftDBaseOle, ftTypedBinary, ftCursor, ftFixedChar, ftWideString,'+
+-    'ftLargeint, ftADT, ftArray, ftReference, ftDataSet, ftOraBlob, ftOraClob, ftVariant, ftInterface, ftIDispatch, ftGuid, ftTimeStamp, ftFMTBcd)');
++    'ftLargeint, ftADT, ftArray, ftReference, ftDataSet, ftOraBlob, ftOraClob, ftVariant, ftInterface, ftIDispatch, ftGuid, ftTimeStamp, ftFMTBcd,'+
++    'ftFixedWideChar, ftWideMemo, ftOraTimeStamp, ftOraInterval, ftLongWord, ftShortint, ftByte, ftExtended, ftSingle)');
+ 
+-  CL.AddTypeS('TDataSetState', '(dsInactive, dsBrowse, dsEdit, dsInsert, dsSetKey, dsCalcFields, dsFilter, dsNewValue, dsOldValue, dsCurValue, dsBlockRead, dsInternalCalc, dsOpening)');
++  CL.AddTypeS('TDataSetState', '(dsInactive, dsBrowse, dsEdit, dsInsert, dsSetKey, dsCalcFields, dsFilter, dsNewValue, dsOldValue, dsCurValue, dsBlockRead, dsInternalCalc, dsOpening, dsRefreshFields)');
+ 
+ cl.addTypeS('TLocateOption','(loCaseInsensitive, loPartialKey)');
+ cl.addtypes('TLocateOptions','set of TLocateOption');
+@@ -819,9 +728,6 @@ cl.AddConstantN('ixNonMaintained','LongInt').Value.tu32 := 32;
+ cl.addTypeS('TIndexOptions', 'Byte');
+ SIRegisterTINDEXDEF(Cl);
+ SIRegisterTINDEXDEFS(Cl);
+-SIRegisterTFLATLIST(Cl);
+-SIRegisterTFIELDDEFLIST(Cl);
+-SIRegisterTFIELDLIST(Cl);
+ cl.AddConstantN('fkData','LongInt').Value.tu32 := 1;
+ cl.AddConstantN('fkCalculated','LongInt').Value.tu32 := 2;
+ cl.AddConstantN('fkLookup','LongInt').Value.tu32 := 4;
+@@ -868,11 +774,6 @@ cl.addTypeS('TBlobType', 'Byte');
+ SIRegisterTBLOBFIELD(Cl);
+ SIRegisterTMEMOFIELD(Cl);
+ SIRegisterTGRAPHICFIELD(Cl);
+-SIRegisterTOBJECTFIELD(Cl);
+-SIRegisterTADTFIELD(Cl);
+-SIRegisterTARRAYFIELD(Cl);
+-SIRegisterTDATASETFIELD(Cl);
+-SIRegisterTREFERENCEFIELD(Cl);
+ SIRegisterTVARIANTFIELD(Cl);
+ SIRegisterTGUIDFIELD(Cl);
+ cl.addTypeS('TBlobData', 'string');
+diff --git a/src/uPSC_classes.pas b/src/uPSC_classes.pas
+index 60a4b90..60bb6c5 100644
+--- a/src/uPSC_classes.pas
++++ b/src/uPSC_classes.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ { Compiletime Classes support }
+ unit uPSC_classes;
+ 
+@@ -105,9 +106,10 @@ procedure SIRegisterTSTRINGLIST(Cl: TPSPascalCompiler);
+ begin
+   with Cl.AddClassN(cl.FindClass('TStrings'), 'TStringList') do
+   begin
+-{$IFDEF DELPHI2005UP}
++{ Changed for Arti Studio on 2026-12-24: without it, scripts call the one of TObject, and Text has no last line break. }
++{$IF defined(DELPHI2005UP) or defined(FPC)}
+     RegisterMethod('constructor Create;');
+-{$ENDIF}
++{$IFEND}
+     RegisterMethod('function Find(S: string; var Index: Integer): Boolean');
+     RegisterMethod('procedure Sort');
+     RegisterProperty('CaseSensitive', 'Boolean', iptrw);
+diff --git a/src/uPSC_controls.pas b/src/uPSC_controls.pas
+index ec30e41..2d36e72 100644
+--- a/src/uPSC_controls.pas
++++ b/src/uPSC_controls.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ { Compiletime Controls support }
+ unit uPSC_controls;
+ {$I PascalScript.inc}
+@@ -19,7 +20,6 @@ procedure SIRegisterTControl(Cl: TPSPascalCompiler);
+ procedure SIRegisterTWinControl(Cl: TPSPascalCompiler); 
+ procedure SIRegisterTGraphicControl(cl: TPSPascalCompiler); 
+ procedure SIRegisterTCustomControl(cl: TPSPascalCompiler); 
+-procedure SIRegisterTDragObject(cl: TPSPascalCompiler);
+ {$IFDEF DELPHI4UP}
+ procedure SIRegisterTSizeConstraints(cl: TPSPascalCompiler);
+ {$ENDIF}
+@@ -64,7 +64,6 @@ begin
+     {$ENDIF}
+ 
+     {$IFNDEF PS_MINIVCL}
+-    RegisterMethod('function Dragging: Boolean;');
+     RegisterMethod('function HasParent: Boolean');
+     RegisterMethod('function ClientToScreen(Point: TPoint): TPoint');
+     {$IFNDEF FPC}
+@@ -72,10 +71,6 @@ begin
+     RegisterMethod('procedure EndDrag(Drop: Boolean)');
+     {$ENDIF}
+     {$IFNDEF CLX}
+-    RegisterMethod('function GetTextBuf(Buffer: PChar; BufSize: Integer): Integer');
+-    RegisterMethod('function GetTextLen: Integer');
+-    RegisterMethod('procedure SetTextBuf(Buffer: PChar)');
+-    RegisterMethod('function Perform(Msg: Cardinal; WParam: NativeUInt; LParam: NativeInt): NativeInt');
+     {$ENDIF}
+     RegisterMethod('function ScreenToClient(Point: TPoint): TPoint');
+     {$ENDIF}
+@@ -93,9 +88,7 @@ begin
+     end;
+ 
+     {$IFNDEF CLX}
+-    RegisterProperty('Handle', 'HWND', iptR);
+     {$ENDIF}
+-    RegisterProperty('Showing', 'Boolean', iptR);
+     RegisterProperty('TabOrder', 'Integer', iptRW);
+     RegisterProperty('TabStop', 'Boolean', iptRW);
+     RegisterMethod('function CanFocus: Boolean');
+@@ -107,7 +100,6 @@ begin
+     RegisterMethod('function HandleAllocated: Boolean;');
+     RegisterMethod('procedure HandleNeeded;');
+     RegisterMethod('procedure EnableAlign;');
+-    RegisterMethod('procedure RemoveControl(AControl: TControl);');
+     {$IFNDEF FPC}
+     RegisterMethod('procedure InsertControl(AControl: TControl);');
+     RegisterMethod('procedure ScaleBy(M, D: Integer);');
+@@ -121,10 +113,7 @@ begin
+ 
+     RegisterMethod('function ContainsControl(Control: TControl): Boolean');
+     RegisterMethod('procedure DisableAlign');
+-    RegisterMethod('procedure UpdateControlState');
+ 
+-    RegisterProperty('Brush', 'TBrush', iptr);
+-    RegisterProperty('HelpContext', 'LongInt', iptrw);
+     {$ENDIF}
+   end;
+ end;
+@@ -144,10 +133,11 @@ begin
+   Cl.addTypeS('TEShiftState','(ssShift, ssAlt, ssCtrl, ssLeft, ssRight, ssMiddle, ssDouble)');
+   {$ELSE}
+   Cl.addTypeS('TEShiftState','(ssShift, ssAlt, ssCtrl, ssLeft, ssRight, ssMiddle, ssDouble,' +
+-  'ssMeta, ssSuper, ssHyper, ssAltGr, ssCaps, ssNum,ssScroll,ssTriple,ssQuad)');
++  'ssMeta, ssSuper, ssHyper, ssAltGr, ssCaps, ssNum, ssScroll, ssTriple, ssQuad, ssExtra1, ssExtra2,' +
++  'ssTouch, ssPen)'); { without ssHorizontal, which scripts know as a value of TScrollStyle }
+   {$ENDIF}
+   Cl.addTypeS('TShiftState','set of TEShiftState');
+-  cl.AddTypeS('TMouseButton', '(mbLeft, mbRight, mbMiddle)');
++  cl.AddTypeS('TMouseButton', '(mbLeft, mbRight, mbMiddle, mbExtra1, mbExtra2)');
+   cl.AddTypeS('TDragMode', '(dmManual, dmAutomatic)');
+   cl.AddTypeS('TDragState', '(dsDragEnter, dsDragLeave, dsDragMove)');
+   cl.AddTypeS('TDragKind', '(dkDrag, dkDock)');
+@@ -170,7 +160,7 @@ begin
+ 
+   cl.AddTypeS('TEndDragEvent', 'procedure(Sender, Target: TObject; X, Y: Integer)');
+ 
+-  cl.addTypeS('TAlign', '(alNone, alTop, alBottom, alLeft, alRight, alClient)');
++  cl.addTypeS('TAlign', '(alNone, alTop, alBottom, alLeft, alRight, alClient, alCustom)');
+ 
+   {$IFDEF DELPHI23UP}
+   cl.addTypeS('TStyleElement', '(seFont, seClient, seBorder)');
+@@ -231,33 +221,6 @@ begin
+ {$ENDIF}
+ end;
+ 
+-procedure SIRegisterTDragObject(cl: TPSPascalCompiler);
+-begin
+-  with CL.AddClassN(CL.FindClass('TObject'),'TDragObject') do
+-  begin
+-{$IFNDEF PS_MINIVCL}
+-{$IFDEF DELPHI4UP}
+-    RegisterMethod('procedure Assign(Source: TDragObject)');
+-{$ENDIF}
+-{$IFNDEF FPC}
+-    RegisterMethod('function GetName: string');
+-    RegisterMethod('function Instance: THandle');
+-{$ENDIF}
+-    RegisterMethod('procedure HideDragImage');
+-    RegisterMethod('procedure ShowDragImage');
+-{$IFDEF DELPHI4UP}
+-    RegisterProperty('Cancelling', 'Boolean', iptrw);
+-    RegisterProperty('DragHandle', 'HWND', iptrw);
+-    RegisterProperty('DragPos', 'TPoint', iptrw);
+-    RegisterProperty('DragTargetPos', 'TPoint', iptrw);
+-    RegisterProperty('MouseDeltaX', 'Double', iptr);
+-    RegisterProperty('MouseDeltaY', 'Double', iptr);
+-{$ENDIF}
+-{$ENDIF}
+-  end;
+-  Cl.AddTypeS('TStartDragEvent', 'procedure (Sender: TObject; var DragObject: TDragObject)');
+-end;
+-
+ {$IFDEF DELPHI4UP}
+ procedure SIRegisterTSizeConstraints(cl: TPSPascalCompiler);
+ begin
+@@ -275,7 +238,6 @@ end;
+ procedure SIRegister_Controls(Cl: TPSPascalCompiler);
+ begin
+   SIRegister_Controls_TypesAndConsts(cl);
+-  SIRegisterTDragObject(cl);
+ {$IFDEF DELPHI4UP}
+   SIRegisterTSizeConstraints(cl);
+ {$ENDIF}
+diff --git a/src/uPSC_extctrls.pas b/src/uPSC_extctrls.pas
+index 48db198..7910ecc 100644
+--- a/src/uPSC_extctrls.pas
++++ b/src/uPSC_extctrls.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ { Compiletime Extctrls support }
+ unit uPSC_extctrls;
+ 
+@@ -24,8 +25,6 @@ procedure SIRegisterTTIMER(Cl: TPSPascalCompiler);
+ procedure SIRegisterTCUSTOMPANEL(Cl: TPSPascalCompiler);
+ procedure SIRegisterTPANEL(Cl: TPSPascalCompiler);
+ {$IFNDEF CLX}
+-procedure SIRegisterTPAGE(Cl: TPSPascalCompiler);
+-procedure SIRegisterTNOTEBOOK(Cl: TPSPascalCompiler);
+ procedure SIRegisterTHEADER(Cl: TPSPascalCompiler);
+ {$ENDIF}
+ procedure SIRegisterTCUSTOMRADIOGROUP(Cl: TPSPascalCompiler);
+@@ -53,16 +52,10 @@ begin
+ 
+     {$IFNDEF PS_MINIVCL}
+     RegisterMethod('procedure StyleChanged(Sender: TObject)');
+-    RegisterProperty('DragCursor', 'LongInt', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+     RegisterProperty('ParentShowHint', 'Boolean', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+     RegisterProperty('OnMouseDown', 'TMouseEvent', iptrw);
+     RegisterProperty('OnMouseMove', 'TMouseMoveEvent', iptrw);
+     RegisterProperty('OnMouseUp', 'TMouseEvent', iptrw);
+-    RegisterProperty('OnStartDrag', 'TStartDragEvent', iptrw);
+     {$ENDIF}
+   end;
+ end;
+@@ -86,17 +79,11 @@ begin
+     RegisterProperty('OnDblClick', 'TNotifyEvent', iptrw);
+ 
+     {$IFNDEF PS_MINIVCL}
+-    RegisterProperty('DragCursor', 'LongInt', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+     RegisterProperty('ParentShowHint', 'Boolean', iptrw);
+     RegisterProperty('PopupMenu', 'TPopupMenu', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+     RegisterProperty('OnMouseDown', 'TMouseEvent', iptrw);
+     RegisterProperty('OnMouseMove', 'TMouseMoveEvent', iptrw);
+     RegisterProperty('OnMouseUp', 'TMouseEvent', iptrw);
+-    RegisterProperty('OnStartDrag', 'TStartDragEvent', iptrw);
+     {$ENDIF}
+   end;
+ end;
+@@ -121,17 +108,11 @@ begin
+     RegisterProperty('OnPaint', 'TNotifyEvent', iptrw);
+ 
+     {$IFNDEF PS_MINIVCL}
+-    RegisterProperty('DragCursor', 'LongInt', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+     RegisterProperty('ParentShowHint', 'Boolean', iptrw);
+     RegisterProperty('PopupMenu', 'TPopupMenu', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+     RegisterProperty('OnMouseDown', 'TMouseEvent', iptrw);
+     RegisterProperty('OnMouseMove', 'TMouseMoveEvent', iptrw);
+     RegisterProperty('OnMouseUp', 'TMouseEvent', iptrw);
+-    RegisterProperty('OnStartDrag', 'TStartDragEvent', iptrw);
+     {$ENDIF}
+   end;
+ end;
+@@ -185,7 +166,6 @@ begin
+     {$ENDIF}
+     RegisterProperty('BevelWidth', 'TBevelWidth', iptrw);
+     RegisterProperty('BorderWidth', 'TBorderWidth', iptrw);
+-    RegisterProperty('BorderStyle', 'TBorderStyle', iptrw);
+     RegisterProperty('Caption', 'string', iptrw);
+     RegisterProperty('Color', 'TColor', iptrw);
+     RegisterProperty('Font', 'TFont', iptrw);
+@@ -197,70 +177,16 @@ begin
+     RegisterProperty('OnExit', 'TNotifyEvent', iptrw);
+ 
+     {$IFNDEF PS_MINIVCL}
+-    RegisterProperty('DragCursor', 'LongInt', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+-    RegisterProperty('CTL3D', 'Boolean', iptrw);
+-    RegisterProperty('Locked', 'Boolean', iptrw);
+-    RegisterProperty('ParentCtl3D', 'Boolean', iptrw);
+     RegisterProperty('ParentShowHint', 'Boolean', iptrw);
+     RegisterProperty('PopupMenu', 'TPopupMenu', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+     RegisterProperty('OnMouseDown', 'TMouseEvent', iptrw);
+     RegisterProperty('OnMouseMove', 'TMouseMoveEvent', iptrw);
+     RegisterProperty('OnMouseUp', 'TMouseEvent', iptrw);
+     RegisterProperty('OnResize', 'TNotifyEvent', iptrw);
+-    RegisterProperty('OnStartDrag', 'TStartDragEvent', iptrw);
+     {$ENDIF}
+   end;
+ end;
+ {$IFNDEF CLX}
+-procedure SIRegisterTPAGE(Cl: TPSPascalCompiler);
+-begin
+-  with Cl.AddClassN(cl.FindClass('TCustomControl'), 'TPage') do
+-  begin
+-    RegisterProperty('Caption', 'string', iptrw);
+-  end;
+-end;
+-procedure SIRegisterTNOTEBOOK(Cl: TPSPascalCompiler);
+-begin
+-  with Cl.AddClassN(cl.FindClass('TCustomControl'), 'TNotebook') do
+-  begin
+-    RegisterProperty('ActivePage', 'string', iptrw);
+-    {$IFDEF DELPHI4UP}
+-    RegisterProperty('Anchors', 'TAnchors', iptrw);
+-    {$ENDIF}
+-    RegisterProperty('Color', 'TColor', iptrw);
+-    RegisterProperty('Font', 'TFont', iptrw);
+-    RegisterProperty('PageIndex', 'Integer', iptrw);
+-    RegisterProperty('Pages', 'TStrings', iptrw);
+-    RegisterProperty('ParentColor', 'Boolean', iptrw);
+-    RegisterProperty('ParentFont', 'Boolean', iptrw);
+-    RegisterProperty('OnClick', 'TNotifyEvent', iptrw);
+-    RegisterProperty('OnDblClick', 'TNotifyEvent', iptrw);
+-    RegisterProperty('OnEnter', 'TNotifyEvent', iptrw);
+-    RegisterProperty('OnExit', 'TNotifyEvent', iptrw);
+-    RegisterProperty('OnPageChanged', 'TNotifyEvent', iptrw);
+-
+-    {$IFNDEF PS_MINIVCL}
+-    RegisterProperty('CTL3D', 'Boolean', iptrw);
+-    RegisterProperty('DragCursor', 'LongInt', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+-    RegisterProperty('ParentCtl3D', 'Boolean', iptrw);
+-    RegisterProperty('ParentShowHint', 'Boolean', iptrw);
+-    RegisterProperty('PopupMenu', 'TPopupMenu', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+-    RegisterProperty('OnMouseDown', 'TMouseEvent', iptrw);
+-    RegisterProperty('OnMouseMove', 'TMouseMoveEvent', iptrw);
+-    RegisterProperty('OnMouseUp', 'TMouseEvent', iptrw);
+-    RegisterProperty('OnStartDrag', 'TStartDragEvent', iptrw);
+-    {$ENDIF}
+-  end;
+-end;
+-
+ procedure SIRegisterTHEADER(Cl: TPSPascalCompiler);
+ begin
+   with Cl.AddClassN(cl.FindClass('TCustomControl'), 'THeader') do
+@@ -310,16 +236,8 @@ begin
+     RegisterProperty('OnExit', 'TNotifyEvent', iptrw);
+ 
+     {$IFNDEF PS_MINIVCL}
+-    RegisterProperty('CTL3D', 'Boolean', iptrw);
+-    RegisterProperty('DragCursor', 'LongInt', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+-    RegisterProperty('ParentCtl3D', 'Boolean', iptrw);
+     RegisterProperty('ParentShowHint', 'Boolean', iptrw);
+     RegisterProperty('PopupMenu', 'TPopupMenu', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+-    RegisterProperty('OnStartDrag', 'TStartDragEvent', iptrw);
+     {$ENDIF}
+   end;
+ end;
+@@ -397,8 +315,6 @@ begin
+   {$ENDIF}
+   {$IFNDEF PS_MINIVCL}
+   {$IFNDEF CLX}
+-  SIRegisterTPAGE(Cl);
+-  SIRegisterTNOTEBOOK(Cl);
+   {$IFNDEF FPC}
+   SIRegisterTHEADER(Cl);
+   {$ENDIF}
+diff --git a/src/uPSC_forms.pas b/src/uPSC_forms.pas
+index 3d7f1ef..961151a 100644
+--- a/src/uPSC_forms.pas
++++ b/src/uPSC_forms.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ { Compiletime Forms support }
+ unit uPSC_forms;
+ {$I PascalScript.inc}
+@@ -24,7 +25,6 @@ begin
+   with Cl.AddClassN(cl.FindClass('TPersistent'), 'TControlScrollBar') do
+   begin
+     RegisterProperty('Kind', 'TScrollBarKind', iptr);
+-    RegisterProperty('ScrollPos', 'Integer', iptr);
+     RegisterProperty('Margin', 'Word', iptrw);
+     RegisterProperty('Increment', 'TScrollBarInc', iptrw);
+     RegisterProperty('Range', 'Integer', iptrw);
+@@ -38,9 +38,7 @@ procedure SIRegisterTSCROLLINGWINCONTROL(Cl: TPSPascalCompiler);
+ begin
+   with Cl.AddClassN(cl.FindClass('TWinControl'), 'TScrollingWinControl') do
+   begin
+-    {$IFNDEF FPC}
+     RegisterMethod('procedure ScrollInView(AControl: TControl)');
+-    {$ENDIF}
+     RegisterProperty('HorzScrollBar', 'TControlScrollBar', iptrw);
+     RegisterProperty('VertScrollBar', 'TControlScrollBar', iptrw);
+   end;
+@@ -71,15 +69,8 @@ begin
+ 
+     {$IFNDEF PS_MINIVCL}
+     RegisterProperty('OnResize', 'TNotifyEvent', iptrw);
+-    RegisterProperty('DragCursor', 'TCursor', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+     RegisterProperty('ParentShowHint', 'Boolean', iptrw);
+     RegisterProperty('PopupMenu', 'TPopupMenu', iptrw);
+-    RegisterProperty('CTL3D', 'Boolean', iptrw);
+-    RegisterProperty('ParentCtl3D', 'Boolean', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+     RegisterProperty('OnMouseDown', 'TMouseEvent', iptrw);
+     RegisterProperty('OnMouseMove', 'TMouseMoveEvent', iptrw);
+     RegisterProperty('OnMouseUp', 'TMouseEvent', iptrw);
+@@ -91,11 +82,7 @@ procedure SIRegisterTFORM(Cl: TPSPascalCompiler);
+ begin
+  with Cl.AddClassN(cl.FindClass('TScrollingWinControl'), 'TForm') do
+   begin
+-    {$IFDEF DELPHI4UP}
+     RegisterMethod('constructor CreateNew(AOwner: TComponent; Dummy: Integer)');
+-    {$ELSE}
+-    RegisterMethod('constructor CreateNew(AOwner: TComponent)');
+-    {$ENDIF}
+     RegisterMethod('procedure Close');
+     RegisterMethod('procedure Hide');
+     RegisterMethod('procedure Show');
+@@ -104,11 +91,9 @@ begin
+     RegisterProperty('Active', 'Boolean', iptr);
+     RegisterProperty('ActiveControl', 'TWinControl', iptrw);
+     {$IFDEF DELPHI4UP}
+-    RegisterProperty('Anchors', 'TAnchors', iptrw);
+     RegisterProperty('Constraints', 'TSizeConstraints', iptrw);
+     {$ENDIF}
+     {$IFDEF FPC}
+-    RegisterProperty('Anchors', 'TAnchors', iptrw);
+     RegisterProperty('Constraints', 'TSizeConstraints', iptrw);
+     {$ENDIF}
+     RegisterProperty('BorderIcons', 'TBorderIcons', iptrw);
+@@ -117,7 +102,6 @@ begin
+     RegisterProperty('AutoScroll', 'Boolean', iptrw);
+     RegisterProperty('Color', 'TColor', iptrw);
+     RegisterProperty('Font', 'TFont', iptrw);
+-    RegisterProperty('FormStyle', 'TFormStyle', iptrw);
+     RegisterProperty('KeyPreview', 'Boolean', iptrw);
+     {$IFDEF DELPHI_SEATTLE_UP}
+     RegisterProperty('PopupMode', 'TPopupMode', iptrw);
+@@ -142,11 +126,6 @@ begin
+ 
+     {$IFNDEF PS_MINIVCL}
+     {$IFNDEF CLX}
+-    RegisterMethod('procedure ArrangeIcons');
+-    RegisterMethod('procedure Print');
+-    RegisterMethod('procedure SendCancelMode(Sender: TControl)');
+-    RegisterProperty('ActiveOleControl', 'TWinControl', iptrw);
+-    RegisterProperty('ClientHandle', 'HWND', iptr);
+     RegisterProperty('TileMode', 'TTileMode', iptrw);
+     {$ENDIF}
+     {$IFNDEF FPC}
+@@ -160,23 +139,15 @@ begin
+     RegisterProperty('MDIChildren', 'TForm Integer', iptr);
+     {$ENDIF}
+     RegisterMethod('function CloseQuery: Boolean');
+-    RegisterMethod('procedure DefocusControl(Control: TWinControl; Removing: Boolean)');
+-    RegisterMethod('procedure FocusControl(Control: TWinControl)');
+-    RegisterMethod('function SetFocusedControl(Control: TWinControl): Boolean');
+     RegisterProperty('Canvas', 'TCanvas', iptr);
+     RegisterProperty('ModalResult', 'LongInt', iptrw);
+     RegisterProperty('Icon', 'TIcon', iptrw);
+     RegisterProperty('Menu', 'TMainMenu', iptrw);
+     RegisterProperty('ObjectMenuItem', 'TMenuItem', iptrw);
+     RegisterProperty('PixelsPerInch', 'Integer', iptrw);
+-    RegisterProperty('PrintScale', 'TPrintScale', iptrw);
+-    RegisterProperty('Scaled', 'Boolean', iptrw);
+     RegisterProperty('WindowState', 'TWindowState', iptrw);
+     RegisterProperty('WindowMenu', 'TMenuItem', iptrw);
+-    RegisterProperty('CTL3D', 'Boolean', iptrw);
+     RegisterProperty('PopupMenu', 'TPopupMenu', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+     RegisterProperty('OnMouseDown', 'TMouseEvent', iptrw);
+     RegisterProperty('OnMouseMove', 'TMouseMoveEvent', iptrw);
+     RegisterProperty('OnMouseUp', 'TMouseEvent', iptrw);
+@@ -191,12 +162,9 @@ begin
+   begin
+     RegisterMethod('procedure BringToFront');
+ {$IFDEF PS_PANSICHAR}
+-    RegisterMethod('function MessageBox(Text,Caption: PAnsiChar; Flags: Longint): Integer');
+ {$ELSE}
+ {$IFDEF UNICODE}
+-    RegisterMethod('function MessageBox(Text,Caption: string; Flags: Longint): Integer');
+   {$ELSE}
+-    RegisterMethod('function MessageBox(Text,Caption: PChar; Flags: Longint): Integer');
+   {$ENDIF}
+ {$ENDIF}
+     {$IFNDEF FPC}
+@@ -206,14 +174,9 @@ begin
+     {$ENDIF}
+     RegisterMethod('procedure ProcessMessages');
+     RegisterMethod('procedure Terminate');
+-    RegisterProperty('ExeName', 'NativeString', iptr);
+     {$IFNDEF CLX}
+-    RegisterProperty('Handle', 'HWND', iptrw);
+-    RegisterProperty('UpdateFormatSettings', 'Boolean', iptrw);
+     {$ENDIF}
+-    RegisterProperty('Hint', 'NativeString', iptrw);
+     RegisterProperty('MainForm', 'TForm', iptr);
+-    RegisterProperty('ShowHint', 'Boolean', iptrw);
+     RegisterProperty('ShowMainForm', 'Boolean', iptrw);
+     RegisterProperty('Terminated', 'Boolean', iptr);
+     RegisterProperty('Title', 'NativeString', iptrw);
+@@ -222,17 +185,12 @@ begin
+     RegisterProperty('OnDeactivate', 'TNotifyEvent', iptrw);
+     {$ENDIF}
+     RegisterProperty('OnIdle', 'TIdleEvent', iptrw);
+-    RegisterProperty('OnHint', 'TNotifyEvent', iptrw);
+     {$IFNDEF FPC}
+     RegisterProperty('OnMinimize', 'TNotifyEvent', iptrw);
+     RegisterProperty('OnRestore', 'TNotifyEvent', iptrw);
+     {$ENDIF}
+ 
+     {$IFNDEF PS_MINIVCL}
+-    RegisterMethod('procedure ControlDestroyed(Control: TControl)');
+-    RegisterMethod('procedure CancelHint');
+-    RegisterMethod('procedure HandleMessage');
+-    RegisterMethod('procedure HideHint');
+     RegisterMethod('procedure Initialize');
+     {$IFNDEF FPC}
+     RegisterMethod('procedure NormalizeTopMosts');
+@@ -243,20 +201,11 @@ begin
+     {$IFNDEF FPC}
+     RegisterMethod('function HelpCommand(Command: Integer; Data: NativeInt): Boolean');
+     {$ENDIF}
+-    RegisterMethod('function HelpContext(Context: THelpContext): Boolean');
+     {$IFNDEF FPC}
+     RegisterMethod('function HelpJump(JumpID: NativeString): Boolean');
+     {$ENDIF}
+-    RegisterProperty('DialogHandle', 'HWND', iptrw);
+-    RegisterMethod('procedure CreateHandle');
+     {$ENDIF}
+-    RegisterProperty('HelpFile', 'NativeString', iptrw);
+-    RegisterProperty('HintColor', 'TColor', iptrw);
+-    RegisterProperty('HintPause', 'Integer', iptrw);
+-    RegisterProperty('HintShortPause', 'Integer', iptrw);
+-    RegisterProperty('HintHidePause', 'Integer', iptrw);
+     RegisterProperty('Icon', 'TIcon', iptrw);
+-    RegisterProperty('OnHelp', 'THelpEvent', iptrw);
+     {$ENDIF}
+   end;
+ end;
+@@ -268,7 +217,7 @@ begin
+   cl.AddTypeS('TScrollBarInc', 'SmallInt');
+   cl.AddTypeS('TFormBorderStyle', '(bsNone, bsSingle, bsSizeable, bsDialog, bsToolWindow, bsSizeToolWin)');
+   cl.AddTypeS('TBorderStyle', 'TFormBorderStyle');
+-  cl.AddTypeS('TWindowState', '(wsNormal, wsMinimized, wsMaximized)');
++  cl.AddTypeS('TWindowState', '(wsNormal, wsMinimized, wsMaximized, wsFullScreen)');
+   cl.AddTypeS('TFormStyle', '(fsNormal, fsMDIChild, fsMDIForm, fsStayOnTop)');
+   {$IFDEF DELPHI_SEATTLE_UP}
+   cl.AddTypeS('TPopupMode', '(pmNone, pmAuto, pmExplicit)');
+diff --git a/src/uPSC_graphics.pas b/src/uPSC_graphics.pas
+index 6f1288f..f996463 100644
+--- a/src/uPSC_graphics.pas
++++ b/src/uPSC_graphics.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ { Compiletime Graphics support }
+ unit uPSC_graphics;
+ 
+@@ -23,7 +24,7 @@ procedure SIRegister_Graphics(Cl: TPSPascalCompiler; Streams: Boolean);
+ implementation
+ {$IFNDEF PS_NOGRAPHCONST}
+ uses
+-  {$IFDEF CLX}QGraphics{$ELSE}Graphics{$ENDIF};
++  {$IFDEF CLX}QGraphics{$ELSE}Vcl.Graphics{$ENDIF};
+ {$ELSE}
+ {$IFNDEF CLX}
+ {$IFNDEF FPC}
+@@ -47,14 +48,12 @@ begin
+   begin
+     RegisterMethod('constructor Create;');
+ {$IFNDEF CLX}
+-    RegisterProperty('Handle', 'HFONT', iptRW);
+ {$ENDIF}
+     RegisterProperty('Color', 'TColor', iptRW);
+     RegisterProperty('Height', 'Integer', iptRW);
+     RegisterProperty('Name', 'string', iptRW);
+     RegisterProperty('Pitch', 'TFontPitch', iptRW);
+     RegisterProperty('Size', 'Integer', iptRW);
+-    RegisterProperty('PixelsPerInch', 'Integer', iptRW);
+     RegisterProperty('Style', 'TFontStyles', iptrw);
+   end;
+ end;
+@@ -69,23 +68,19 @@ begin
+     RegisterMethod('procedure Ellipse(X1, Y1, X2, Y2: Integer);');
+     RegisterMethod('procedure FillRect(const Rect: TRect);');
+ {$IFNDEF CLX}
+-    RegisterMethod('procedure FloodFill(X, Y: Integer; Color: TColor; FillStyle: Byte);');
+ {$ENDIF}
+     RegisterMethod('procedure LineTo(X, Y: Integer);');
+     RegisterMethod('procedure MoveTo(X, Y: Integer);');
+     RegisterMethod('procedure Pie(X1, Y1, X2, Y2, X3, Y3, X4, Y4: Integer);');
+     RegisterMethod('procedure Rectangle(X1, Y1, X2, Y2: Integer);');
+-    RegisterMethod('procedure Refresh;');
+     RegisterMethod('procedure RoundRect(X1, Y1, X2, Y2, X3, Y3: Integer);');
+     RegisterMethod('function TextHeight(Text: string): Integer;');
+     RegisterMethod('procedure TextOut(X, Y: Integer; Text: string);');
+     RegisterMethod('function TextWidth(Text: string): Integer;');
+ {$IFNDEF CLX}
+-    RegisterProperty('Handle', 'HDC', iptRw);
+ {$ENDIF}
+     RegisterProperty('Pixels', 'Integer Integer Integer', iptRW);
+     RegisterProperty('Brush', 'TBrush', iptR);
+-    RegisterProperty('CopyMode', 'TCopyMode', iptRw);
+     RegisterProperty('Font', 'TFont', iptR);
+     RegisterProperty('Pen', 'TPen', iptR);
+   end;
+@@ -97,7 +92,6 @@ begin
+   begin
+     RegisterMethod('constructor Create');
+     RegisterProperty('Color', 'TColor', iptrw);
+-    RegisterProperty('Mode', 'TPenMode', iptrw);
+     RegisterProperty('Style', 'TPenStyle', iptrw);
+     RegisterProperty('Width', 'Integer', iptrw);
+   end;
+@@ -249,25 +243,15 @@ begin
+     end;
+     RegisterProperty('Canvas', 'TCanvas', iptr);
+ {$IFNDEF CLX}
+-    RegisterProperty('Handle', 'HBITMAP', iptrw);
+ {$ENDIF}
+ 
+     {$IFNDEF PS_MINIVCL}
+ {$IFNDEF FPC}
+     RegisterMethod('procedure Dormant');
+ {$ENDIF}
+-    RegisterMethod('procedure FreeImage');
+ {$IFNDEF CLX}
+-    RegisterMethod('procedure LoadFromClipboardFormat(AFormat: Word; AData: THandle; APalette: HPALETTE)');
+ {$ENDIF}
+-    RegisterMethod('procedure LoadFromResourceName(Instance: THandle; const ResName: string)');
+-    RegisterMethod('procedure LoadFromResourceID(Instance: THandle; ResID: Integer)');
+ {$IFNDEF CLX}
+-    RegisterMethod('function ReleaseHandle: HBITMAP');
+-    RegisterMethod('function ReleasePalette: HPALETTE');
+-    RegisterMethod('procedure SaveToClipboardFormat(var Format: Word; var Data: THandle; var APalette: HPALETTE)');
+-    RegisterProperty('Monochrome', 'Boolean', iptrw);
+-    RegisterProperty('Palette', 'HPALETTE', iptrw);
+ {$IFNDEF FPC}
+     RegisterProperty('IgnorePalette', 'Boolean', iptrw);
+ {$ENDIF}
+diff --git a/src/uPSC_menus.pas b/src/uPSC_menus.pas
+index 14d231c..066d8a6 100644
+--- a/src/uPSC_menus.pas
++++ b/src/uPSC_menus.pas
+@@ -1,11 +1,10 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ { Menus Import Unit }
+ Unit uPSC_menus;
+ {$I PascalScript.inc}
+ Interface
+ Uses uPSCompiler;
+ 
+-procedure SIRegisterTMENUITEMSTACK(CL: TPSPascalCompiler);
+-procedure SIRegisterTPOPUPLIST(CL: TPSPascalCompiler);
+ procedure SIRegisterTPOPUPMENU(CL: TPSPascalCompiler);
+ procedure SIRegisterTMAINMENU(CL: TPSPascalCompiler);
+ procedure SIRegisterTMENU(CL: TPSPascalCompiler);
+@@ -14,60 +13,33 @@ procedure SIRegister_Menus(Cl: TPSPascalCompiler);
+ 
+ implementation
+ 
+-procedure SIRegisterTMENUITEMSTACK(CL: TPSPascalCompiler);
+-begin
+-	With cl.AddClassN(Cl.FindClass('TStack'),'TMenuItemStack') do
+-	begin
+-	  RegisterMethod('procedure ClearItem(AItem: TMenuItem)');
+-	end;
+-end;
+-
+-procedure SIRegisterTPOPUPLIST(CL: TPSPascalCompiler);
+-begin
+-	With cl.AddClassN(Cl.FindClass('TList'),'TPopupList') do
+-	begin
+-		RegisterProperty('Window', 'HWND', iptr);
+-		RegisterMethod('procedure Add(Popup: TPopupMenu)');
+-		RegisterMethod('procedure Remove(Popup: TPopupMenu)');
+-	end;
+-end;
+-
+ procedure SIRegisterTPOPUPMENU(CL: TPSPascalCompiler);
+ var
+ 	cc: TPSCompileTimeClass;
+ begin
+ 	With cl.AddClassN(Cl.FindClass('TMenu'),'TPopupMenu') do
+ 	begin
+-		cc := Cl.FindClass('TLabel');
++		{ TControl publishes it in the VCL of Arti Studio, so every control has it. }
++		cc := Cl.FindClass('TControl');
+ 		if cc <> nil then
+-			RegisterProperty('PopupMenu', 'TPopupMenu', iptRW);
+-		with Cl.FindClass('TForm') do
+-		begin
+-			RegisterProperty('PopupMenu', 'TPopupMenu', iptRW);
+-		end;
++			cc.RegisterProperty('PopupMenu', 'TPopupMenu', iptRW);
+ 	RegisterMethod('constructor Create(AOwner: TComponent)');
+ 	RegisterMethod('procedure Popup(X, Y: Integer)');
+ 	RegisterProperty('PopupComponent', 'TComponent', iptrw);
+-	RegisterProperty('Alignment', 'TPopupAlignment', iptrw);
+ 	RegisterProperty('AutoPopup', 'Boolean', iptrw);
+-	RegisterProperty('HelpContext', 'THelpContext', iptrw);
+-    RegisterProperty('MenuAnimation', 'TMenuAnimation', iptrw);
+-    RegisterProperty('TrackButton', 'TTrackButton', iptrw);
+     RegisterProperty('OnPopup', 'TNotifyEvent', iptrw);
+   end;
+ end;
+ 
+ procedure SIRegisterTMAINMENU(CL: TPSPascalCompiler);
++var
++  cc: TPSCompileTimeClass;
+ begin
+-  With cl.AddClassN(Cl.FindClass('TMenu'),'TMainMenu') do
+-  begin
+-    RegisterMethod('procedure Merge(Menu: TMainMenu)');
+-    RegisterMethod('procedure Unmerge(Menu: TMainMenu)');
+-    RegisterMethod('procedure PopulateOle2Menu(SharedMenu: HMENU; Groups: array of Integer; var Widths: array of LongInt)');
+-    RegisterMethod('procedure GetOle2AcceleratorTable(var AccelTable: HACCEL; var AccelCount: Integer; Groups: array of Integer)');
+-    RegisterMethod('procedure SetOle2MenuHandle(Handle: HMENU)');
+-    RegisterProperty('AutoMerge', 'Boolean', iptrw);
+-  end;
++  cl.AddClassN(Cl.FindClass('TMenu'),'TMainMenu');
++  { The unit of the forms cannot register it, because it comes before this one. }
++  cc := Cl.FindClass('TForm');
++  if cc <> nil then
++    cc.RegisterProperty('Menu', 'TMainMenu', iptRW);
+ end;
+ 
+ procedure SIRegisterTMENU(CL: TPSPascalCompiler);
+@@ -75,21 +47,9 @@ begin
+   With cl.AddClassN(Cl.FindClass('TComponent'),'TMenu') do
+   begin
+     RegisterMethod('constructor Create(AOwner: TComponent)');
+-    RegisterMethod('function DispatchCommand(ACommand: Word): Boolean');
+-    RegisterMethod('function DispatchPopup(AHandle: HMENU): Boolean');
+-    RegisterMethod('function FindItem(Value: Integer; Kind: TFindItemKind): TMenuItem');
+-    RegisterMethod('function GetHelpContext(Value: Integer; ByCommand: Boolean): THelpContext');
+     RegisterProperty('Images', 'TCustomImageList', iptrw);
+-    RegisterMethod('function IsRightToLeft: Boolean');
+-    RegisterMethod('procedure ParentBiDiModeChanged(AControl: TObject)');
+     RegisterMethod('procedure ProcessMenuChar(var Message: TWMMenuChar)');
+-    RegisterProperty('AutoHotkeys', 'TMenuAutoFlag', iptrw);
+-    RegisterProperty('AutoLineReduction', 'TMenuAutoFlag', iptrw);
+     RegisterProperty('BiDiMode', 'TBiDiMode', iptrw);
+-    RegisterProperty('Handle', 'HMENU', iptr);
+-    RegisterProperty('OwnerDraw', 'Boolean', iptrw);
+-    RegisterProperty('ParentBiDiMode', 'Boolean', iptrw);
+-    RegisterProperty('WindowHandle', 'HWND', iptrw);
+     RegisterProperty('Items', 'TMenuItem', iptr);
+   end;
+ end;
+@@ -111,33 +71,20 @@ begin
+     RegisterMethod('function GetParentComponent: TComponent');
+     RegisterMethod('function GetParentMenu: TMenu');
+     RegisterMethod('function HasParent: Boolean');
+-    RegisterMethod('function NewTopLine: Integer');
+-    RegisterMethod('function NewBottomLine: Integer');
+-    RegisterMethod('function InsertNewLineBefore(AItem: TMenuItem): Integer');
+-    RegisterMethod('function InsertNewLineAfter(AItem: TMenuItem): Integer');
+     RegisterMethod('procedure Add(Item: TMenuItem)');
+     RegisterMethod('procedure Remove(Item: TMenuItem)');
+-    RegisterMethod('function RethinkHotkeys: Boolean');
+-    RegisterMethod('function RethinkLines: Boolean');
+-    RegisterProperty('Command', 'Word', iptr);
+-    RegisterProperty('Handle', 'HMENU', iptr);
+     RegisterProperty('Count', 'Integer', iptr);
+     RegisterProperty('Items', 'TMenuItem Integer', iptr);
+-    RegisterProperty('MenuIndex', 'Integer', iptrw);
+     RegisterProperty('Parent', 'TMenuItem', iptr);
+     {$IFDEF DELPHI5UP}
+     RegisterProperty('Action', 'TBasicAction', iptrw);
+     {$ENDIF}
+-    RegisterProperty('AutoHotkeys', 'TMenuItemAutoFlag', iptrw);
+-    RegisterProperty('AutoLineReduction', 'TMenuItemAutoFlag', iptrw);
+-    RegisterProperty('Bitmap', 'TBitmap', iptrw);
+     RegisterProperty('Caption', 'string', iptrw);
+     RegisterProperty('Checked', 'Boolean', iptrw);
+     RegisterProperty('SubMenuImages', 'TCustomImageList', iptrw);
+     RegisterProperty('Default', 'Boolean', iptrw);
+     RegisterProperty('Enabled', 'Boolean', iptrw);
+     RegisterProperty('GroupIndex', 'Byte', iptrw);
+-    RegisterProperty('HelpContext', 'THelpContext', iptrw);
+     RegisterProperty('Hint', 'string', iptrw);
+     RegisterProperty('ImageIndex', 'TImageIndex', iptrw);
+     RegisterProperty('RadioItem', 'Boolean', iptrw);
+@@ -181,34 +128,16 @@ begin
+ 
+   Cl.addTypeS('TMenuAnimation', 'set of TMenuAnimations');
+   SIRegisterTPOPUPMENU(Cl);
+-  SIRegisterTPOPUPLIST(Cl);
+-  SIRegisterTMENUITEMSTACK(Cl);
+   Cl.addTypeS('TCMenuItem', 'TMenuItem');
+-{$IFNDEF FPC}
+-//TODO: it should work,but somehow TShiftState is not defined
+-  Cl.AddDelphiFunction('function ShortCut(Key: Word; Shift: TShiftState): TShortCut');
+-
+-  Cl.AddDelphiFunction('procedure ShortCutToKey(ShortCut: TShortCut; var Key: Word; var Shift: TShiftState)');
+-
+-{$ENDIF}
++  if Cl.FindType('TShiftState') <> nil then
++  begin
++    Cl.AddDelphiFunction('function ShortCut(Key: Word; Shift: TShiftState): TShortCut');
++    Cl.AddDelphiFunction('procedure ShortCutToKey(ShortCut: TShortCut; var Key: Word; var Shift: TShiftState)');
++  end;
+   Cl.AddDelphiFunction('function ShortCutToText(ShortCut: TShortCut): string');
+-
+   Cl.AddDelphiFunction('function TextToShortCut(Text: string): TShortCut');
+-  Cl.AddDelphiFunction('function NewMenu(Owner: TComponent; const AName: string; Items: array of TMenuItem): TMainMenu');
+-
+-  Cl.AddDelphiFunction('function NewPopupMenu(Owner: TComponent; const AName: string; Alignment: TPopupAlignment; AutoPopup: Boolean; const Items: array of TCMenuItem): TPopupMenu');
+-
+-
+-  Cl.AddDelphiFunction('function NewSubMenu(const ACaption: string; HCTX: Word; const AName: string; Items: array of TMenuItem; AEnabled: Boolean): TMenuItem');
+-
+-  Cl.AddDelphiFunction('function NewItem(const ACaption: string; AShortCut: TShortCut; Achecked, AEnabled: Boolean; AOnClick: TNotifyEvent; HCTX: Word; const AName: string): TMenuItem');
+-
+-
+-  Cl.AddDelphiFunction('function NewLine: TMenuItem');
+-{$IFNDEF FPC}
+-  Cl.AddDelphiFunction('procedure DrawMenuItem(MenuItem: TMenuItem; ACanvas: TCanvas; ARect: TRect; State: TOwnerDrawState)');
+-
+-{$ENDIF}
++  Cl.AddDelphiFunction('function NewItem(const ACaption: string; AShortCut: TShortCut; AOnClick: TNotifyEvent; AOwner: TComponent): TMenuItem');
++  Cl.AddDelphiFunction('function NewLine(AOwner: TComponent): TMenuItem');
+ end;
+ 
+ end.
+diff --git a/src/uPSC_stdctrls.pas b/src/uPSC_stdctrls.pas
+index 71a1ccb..2add35b 100644
+--- a/src/uPSC_stdctrls.pas
++++ b/src/uPSC_stdctrls.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ { Compiletime STDCtrls support }
+ unit uPSC_stdctrls;
+ 
+@@ -69,19 +70,11 @@ begin
+     RegisterProperty('OnExit', 'TNotifyEvent', iptrw);
+ 
+     {$IFNDEF PS_MINIVCL}
+-    RegisterProperty('CTL3D', 'Boolean', iptrw);
+-    RegisterProperty('DragCursor', 'LongInt', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+-    RegisterProperty('ParentCtl3D', 'Boolean', iptrw);
+     RegisterProperty('ParentShowHint', 'Boolean', iptrw);
+     RegisterProperty('PopupMenu', 'TPopupMenu', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+     RegisterProperty('OnMouseDown', 'TMouseEvent', iptrw);
+     RegisterProperty('OnMouseMove', 'TMouseMoveEvent', iptrw);
+     RegisterProperty('OnMouseUp', 'TMouseEvent', iptrw);
+-    RegisterProperty('OnStartDrag', 'TStartDragEvent', iptrw);
+     {$ENDIF}
+   end;
+ end;
+@@ -96,7 +89,6 @@ begin
+   begin
+     {$IFNDEF PS_MINIVCL}
+ {$IFNDEF CLX}
+-    RegisterProperty('Canvas', 'TCanvas', iptr);
+ {$ENDIF}
+     {$ENDIF}
+   end;
+@@ -117,8 +109,6 @@ begin
+     RegisterProperty('AutoSize', 'Boolean', iptrw);
+     RegisterProperty('Caption', 'string', iptrw);
+     RegisterProperty('Color', 'TColor', iptrw);
+-    RegisterProperty('DragCursor', 'LongInt', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+     RegisterProperty('FocusControl', 'TWinControl', iptrw);
+     RegisterProperty('Font', 'TFont', iptrw);
+     RegisterProperty('Layout', 'TTextLayout', iptrw);
+@@ -130,13 +120,9 @@ begin
+     RegisterProperty('WordWrap', 'Boolean', iptrw);
+     RegisterProperty('OnClick', 'TNotifyEvent', iptrw);
+     RegisterProperty('OnDblClick', 'TNotifyEvent', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+     RegisterProperty('OnMouseDown', 'TMouseEvent', iptrw);
+     RegisterProperty('OnMouseMove', 'TMouseMoveEvent', iptrw);
+     RegisterProperty('OnMouseUp', 'TMouseEvent', iptrw);
+-    RegisterProperty('OnStartDrag', 'TStartDragEvent', iptrw);
+   end;
+ end;
+ 
+@@ -190,7 +176,6 @@ begin
+     RegisterProperty('CharCase', 'TEditCharCase', iptrw);
+     RegisterProperty('Color', 'TColor', iptrw);
+     RegisterProperty('Font', 'TFont', iptrw);
+-    RegisterProperty('HideSelection', 'Boolean', iptrw);
+     RegisterProperty('MaxLength', 'Integer', iptrw);
+     RegisterProperty('ParentColor', 'Boolean', iptrw);
+     RegisterProperty('ParentFont', 'Boolean', iptrw);
+@@ -207,20 +192,11 @@ begin
+     RegisterProperty('OnKeyUp', 'TKeyEvent', iptrw);
+ 
+     {$IFNDEF PS_MINIVCL}
+-    RegisterProperty('CTL3D', 'Boolean', iptrw);
+-    RegisterProperty('DragCursor', 'LongInt', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+-    RegisterProperty('OEMConvert', 'Boolean', iptrw);
+-    RegisterProperty('ParentCtl3D', 'Boolean', iptrw);
+     RegisterProperty('ParentShowHint', 'Boolean', iptrw);
+     RegisterProperty('PopupMenu', 'TPopupMenu', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+     RegisterProperty('OnMouseDown', 'TMouseEvent', iptrw);
+     RegisterProperty('OnMouseMove', 'TMouseMoveEvent', iptrw);
+     RegisterProperty('OnMouseUp', 'TMouseEvent', iptrw);
+-    RegisterProperty('OnStartDrag', 'TStartDragEvent', iptrw);
+     {$ENDIF}
+   end;
+ end;
+@@ -256,7 +232,6 @@ begin
+     RegisterProperty('BorderStyle', 'TBorderStyle', iptrw);
+     RegisterProperty('Color', 'TColor', iptrw);
+     RegisterProperty('Font', 'TFont', iptrw);
+-    RegisterProperty('HideSelection', 'Boolean', iptrw);
+     RegisterProperty('MaxLength', 'Integer', iptrw);
+     RegisterProperty('ParentColor', 'Boolean', iptrw);
+     RegisterProperty('ParentFont', 'Boolean', iptrw);
+@@ -275,20 +250,11 @@ begin
+     RegisterProperty('OnKeyUp', 'TKeyEvent', iptrw);
+ 
+     {$IFNDEF PS_MINIVCL}
+-    RegisterProperty('CTL3D', 'Boolean', iptrw);
+-    RegisterProperty('DragCursor', 'LongInt', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+-    RegisterProperty('OEMConvert', 'Boolean', iptrw);
+-    RegisterProperty('ParentCtl3D', 'Boolean', iptrw);
+     RegisterProperty('ParentShowHint', 'Boolean', iptrw);
+     RegisterProperty('PopupMenu', 'TPopupMenu', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+     RegisterProperty('OnMouseDown', 'TMouseEvent', iptrw);
+     RegisterProperty('OnMouseMove', 'TMouseMoveEvent', iptrw);
+     RegisterProperty('OnMouseUp', 'TMouseEvent', iptrw);
+-    RegisterProperty('OnStartDrag', 'TStartDragEvent', iptrw);
+     {$ENDIF}
+   end;
+ end;
+@@ -308,7 +274,6 @@ begin
+     {$IFNDEF PS_MINIVCL}
+     RegisterMethod('procedure Clear');
+     RegisterMethod('procedure SelectAll');
+-    RegisterProperty('Canvas', 'TCanvas', iptr);
+     RegisterProperty('SelLength', 'Integer', iptrw);
+     RegisterProperty('SelStart', 'Integer', iptrw);
+     RegisterProperty('SelText', 'string', iptrw);
+@@ -347,19 +312,9 @@ begin
+     RegisterProperty('OnKeyUp', 'TKeyEvent', iptrw);
+ 
+     {$IFNDEF PS_MINIVCL}
+-    RegisterProperty('CTL3D', 'Boolean', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+-    RegisterProperty('DragCursor', 'LongInt', iptrw);
+     RegisterProperty('ItemHeight', 'Integer', iptrw);
+-    RegisterProperty('ParentCtl3D', 'Boolean', iptrw);
+     RegisterProperty('ParentShowHint', 'Boolean', iptrw);
+     RegisterProperty('PopupMenu', 'TPopupMenu', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+-    RegisterProperty('OnDrawItem', 'TDrawItemEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+-    RegisterProperty('OnMeasureItem', 'TMeasureItemEvent', iptrw);
+-    RegisterProperty('OnStartDrag', 'TStartDragEvent', iptrw);
+     {$ENDIF}
+   end;
+ end;
+@@ -402,20 +357,14 @@ begin
+     {$ENDIF}
+ 
+     {$IFNDEF PS_MINIVCL}
+-    RegisterProperty('DragCursor', 'LongInt', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+     RegisterProperty('ParentShowHint', 'Boolean', iptrw);
+     RegisterProperty('PopupMenu', 'TPopupMenu', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+     RegisterProperty('OnKeyDown', 'TKeyEvent', iptrw);
+     RegisterProperty('OnKeyPress', 'TKeyPressEvent', iptrw);
+     RegisterProperty('OnKeyUp', 'TKeyEvent', iptrw);
+     RegisterProperty('OnMouseDown', 'TMouseEvent', iptrw);
+     RegisterProperty('OnMouseMove', 'TMouseMoveEvent', iptrw);
+     RegisterProperty('OnMouseUp', 'TMouseEvent', iptrw);
+-    RegisterProperty('OnStartDrag', 'TStartDragEvent', iptrw);
+     {$ENDIF}
+   end;
+ end;
+@@ -435,7 +384,6 @@ procedure SIRegisterTCHECKBOX(Cl: TPSPascalCompiler);
+ begin
+   with Cl.AddClassN(cl.FindClass('TCustomCheckBox'), 'TCheckBox') do
+   begin
+-    RegisterProperty('Alignment', 'TAlignment', iptrw);
+     RegisterProperty('AllowGrayed', 'Boolean', iptrw);
+     {$IFDEF DELPHI4UP}
+     RegisterProperty('Anchors', 'TAnchors', iptrw);
+@@ -445,9 +393,7 @@ begin
+     {$ENDIF}
+     RegisterProperty('Caption', 'string', iptrw);
+     RegisterProperty('Checked', 'Boolean', iptrw);
+-    RegisterProperty('Color', 'TColor', iptrw);
+     RegisterProperty('Font', 'TFont', iptrw);
+-    RegisterProperty('ParentColor', 'Boolean', iptrw);
+     RegisterProperty('ParentFont', 'Boolean', iptrw);
+     RegisterProperty('State', 'TCheckBoxState', iptrw);
+     RegisterProperty('OnClick', 'TNotifyEvent', iptrw);
+@@ -455,22 +401,11 @@ begin
+     RegisterProperty('OnExit', 'TNotifyEvent', iptrw);
+ 
+     {$IFNDEF PS_MINIVCL}
+-    RegisterProperty('CTL3D', 'Boolean', iptrw);
+-    RegisterProperty('DragCursor', 'LongInt', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+-    RegisterProperty('ParentCtl3D', 'Boolean', iptrw);
+     RegisterProperty('ParentShowHint', 'Boolean', iptrw);
+     RegisterProperty('PopupMenu', 'TPopupMenu', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+     RegisterProperty('OnKeyDown', 'TKeyEvent', iptrw);
+     RegisterProperty('OnKeyPress', 'TKeyPressEvent', iptrw);
+     RegisterProperty('OnKeyUp', 'TKeyEvent', iptrw);
+-    RegisterProperty('OnMouseDown', 'TMouseEvent', iptrw);
+-    RegisterProperty('OnMouseMove', 'TMouseMoveEvent', iptrw);
+-    RegisterProperty('OnMouseUp', 'TMouseEvent', iptrw);
+-    RegisterProperty('OnStartDrag', 'TStartDragEvent', iptrw);
+     {$ENDIF}
+   end;
+ end;
+@@ -483,7 +418,6 @@ procedure SIRegisterTRADIOBUTTON(Cl: TPSPascalCompiler);
+ begin
+   with Cl.AddClassN(cl.FindClass('TButtonControl'), 'TRadioButton') do
+   begin
+-    RegisterProperty('Alignment', 'TAlignment', iptrw);
+     {$IFDEF DELPHI4UP}
+     RegisterProperty('Anchors', 'TAnchors', iptrw);
+     {$ENDIF}
+@@ -492,32 +426,18 @@ begin
+     {$ENDIF}
+     RegisterProperty('Caption', 'string', iptrw);
+     RegisterProperty('Checked', 'Boolean', iptrw);
+-    RegisterProperty('Color', 'TColor', iptrw);
+     RegisterProperty('Font', 'TFont', iptrw);
+-    RegisterProperty('ParentColor', 'Boolean', iptrw);
+     RegisterProperty('ParentFont', 'Boolean', iptrw);
+     RegisterProperty('OnClick', 'TNotifyEvent', iptrw);
+-    RegisterProperty('OnDblClick', 'TNotifyEvent', iptrw);
+     RegisterProperty('OnEnter', 'TNotifyEvent', iptrw);
+     RegisterProperty('OnExit', 'TNotifyEvent', iptrw);
+ 
+     {$IFNDEF PS_MINIVCL}
+-    RegisterProperty('CTL3D', 'Boolean', iptrw);
+-    RegisterProperty('DragCursor', 'LongInt', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+-    RegisterProperty('ParentCtl3D', 'Boolean', iptrw);
+     RegisterProperty('ParentShowHint', 'Boolean', iptrw);
+     RegisterProperty('PopupMenu', 'TPopupMenu', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+     RegisterProperty('OnKeyDown', 'TKeyEvent', iptrw);
+     RegisterProperty('OnKeyPress', 'TKeyPressEvent', iptrw);
+     RegisterProperty('OnKeyUp', 'TKeyEvent', iptrw);
+-    RegisterProperty('OnMouseDown', 'TMouseEvent', iptrw);
+-    RegisterProperty('OnMouseMove', 'TMouseMoveEvent', iptrw);
+-    RegisterProperty('OnMouseUp', 'TMouseEvent', iptrw);
+-    RegisterProperty('OnStartDrag', 'TStartDragEvent', iptrw);
+     {$ENDIF}
+   end;
+ end;
+@@ -572,26 +492,14 @@ begin
+     RegisterProperty('OnKeyUp', 'TKeyEvent', iptrw);
+ 
+     {$IFNDEF PS_MINIVCL}
+-    RegisterProperty('Columns', 'Integer', iptrw);
+-    RegisterProperty('CTL3D', 'Boolean', iptrw);
+-    RegisterProperty('DragCursor', 'LongInt', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+     RegisterProperty('ExtendedSelect', 'Boolean', iptrw);
+-    RegisterProperty('IntegralHeight', 'Boolean', iptrw);
+     RegisterProperty('ItemHeight', 'Integer', iptrw);
+-    RegisterProperty('ParentCtl3D', 'Boolean', iptrw);
+     RegisterProperty('ParentShowHint', 'Boolean', iptrw);
+     RegisterProperty('PopupMenu', 'TPopupMenu', iptrw);
+-    RegisterProperty('TabWidth', 'Integer', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+     RegisterProperty('OnDrawItem', 'TDrawItemEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+-    RegisterProperty('OnMeasureItem', 'TMeasureItemEvent', iptrw);
+     RegisterProperty('OnMouseDown', 'TMouseEvent', iptrw);
+     RegisterProperty('OnMouseMove', 'TMouseMoveEvent', iptrw);
+     RegisterProperty('OnMouseUp', 'TMouseEvent', iptrw);
+-    RegisterProperty('OnStartDrag', 'TStartDragEvent', iptrw);
+     {$ENDIF}
+   end;
+ end;
+@@ -616,27 +524,12 @@ begin
+     RegisterProperty('Min', 'Integer', iptrw);
+     RegisterProperty('Position', 'Integer', iptrw);
+     RegisterProperty('OnChange', 'TNotifyEvent', iptrw);
+-    RegisterProperty('OnEnter', 'TNotifyEvent', iptrw);
+-    RegisterProperty('OnExit', 'TNotifyEvent', iptrw);
+ 
+     {$IFNDEF PS_MINIVCL}
+     RegisterMethod('procedure SetParams(APosition,AMin,AMax: Integer)');
+-    RegisterProperty('CTL3D', 'Boolean', iptrw);
+-    RegisterProperty('DragCursor', 'LongInt', iptrw);
+-    RegisterProperty('DragMode', 'TDragMode', iptrw);
+     RegisterProperty('LargeChange', 'TScrollBarInc', iptrw);
+-    RegisterProperty('ParentCtl3D', 'Boolean', iptrw);
+-    RegisterProperty('ParentShowHint', 'Boolean', iptrw);
+     RegisterProperty('PopupMenu', 'TPopupMenu', iptrw);
+     RegisterProperty('SmallChange', 'TScrollBarInc', iptrw);
+-    RegisterProperty('OnDragDrop', 'TDragDropEvent', iptrw);
+-    RegisterProperty('OnDragOver', 'TDragOverEvent', iptrw);
+-    RegisterProperty('OnEndDrag', 'TEndDragEvent', iptrw);
+-    RegisterProperty('OnKeyDown', 'TKeyEvent', iptrw);
+-    RegisterProperty('OnKeyPress', 'TKeyPressEvent', iptrw);
+-    RegisterProperty('OnKeyUp', 'TKeyEvent', iptrw);
+-    RegisterProperty('OnScroll', 'TScrollEvent', iptrw);
+-    RegisterProperty('OnStartDrag', 'TStartDragEvent', iptrw);
+     {$ENDIF}
+   end;
+ end;
+@@ -652,7 +545,7 @@ begin
+   cl.AddTypeS('TButtonStyle', '(bsPushButton, bsCommandLink, bsSplitButton)');
+   {$ENDIF}
+   cl.AddTypeS('TCheckBoxState', '(cbUnchecked, cbChecked, cbGrayed)');
+-  cl.AddTypeS('TListBoxStyle', '(lbStandard, lbOwnerDrawFixed, lbOwnerDrawVariable)');
++  cl.AddTypeS('TListBoxStyle', '(lbStandard, lbOwnerDrawFixed, lbOwnerDrawVariable, lbVirtual, lbVirtualOwnerDraw)');
+   cl.AddTypeS('TScrollCode', '(scLineUp, scLineDown, scPageUp, scPageDown, scPosition, scTrack, scTop, scBottom, scEndScroll)');
+   Cl.addTypeS('TEOwnerDrawState', '(odSelected, odGrayed, odDisabled, odChecked, odFocused, odDefault, odHotLight, odInactive, odNoAccel, odNoFocusRect, odReserved1, odReserved2, odComboBoxEdit)');
+   cl.AddTypeS('TTextLayout', '(tlTop, tlCenter, tlBottom)');
+diff --git a/src/uPSComponentExt.pas b/src/uPSComponentExt.pas
+index 76ce9fd..ab259b4 100644
+--- a/src/uPSComponentExt.pas
++++ b/src/uPSComponentExt.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ {
+ @abstract(Component wrapper for IFPS3 compiler and executer)
+ A component wrapper for IFPS3, including debugging support.
+@@ -10,7 +11,7 @@ unit uPSComponentExt;
+ interface
+ 
+ uses
+-  {$IFNDEF LINUX} Windows, {$ENDIF} SysUtils, Classes, uPSRuntime, uPSDebugger, uPSUtils, uPSComponent,
++  {$IFDEF MSWINDOWS} Windows, {$ENDIF} SysUtils, Classes, uPSRuntime, uPSDebugger, uPSUtils, uPSComponent,
+   contnrs, uPSCompiler, uPSC_dll, uPSR_dll, uPSPreProcessor, typInfo;
+ 
+ const
+diff --git a/src/uPSR_DB.pas b/src/uPSR_DB.pas
+index a9d1241..324a3ad 100644
+--- a/src/uPSR_DB.pas
++++ b/src/uPSR_DB.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ {runtime DB support}
+ Unit uPSR_DB;
+ {$I PascalScript.inc}
+@@ -8,18 +9,9 @@ procedure RIRegisterTDATASET(Cl: TPSRuntimeClassImporter);
+ procedure RIRegisterTPARAMS(Cl: TPSRuntimeClassImporter);
+ procedure RIRegisterTPARAM(Cl: TPSRuntimeClassImporter);
+ 
+-{$IFNDEF FPC}
+ procedure RIRegisterTGUIDFIELD(Cl: TPSRuntimeClassImporter);
+ procedure RIRegisterTVARIANTFIELD(Cl: TPSRuntimeClassImporter);
+-procedure RIRegisterTREFERENCEFIELD(Cl: TPSRuntimeClassImporter);
+-procedure RIRegisterTDATASETFIELD(Cl: TPSRuntimeClassImporter);
+-procedure RIRegisterTARRAYFIELD(Cl: TPSRuntimeClassImporter);
+-procedure RIRegisterTADTFIELD(Cl: TPSRuntimeClassImporter);
+-procedure RIRegisterTOBJECTFIELD(Cl: TPSRuntimeClassImporter);
+ procedure RIRegisterTWIDESTRINGFIELD(Cl: TPSRuntimeClassImporter);
+-procedure RIRegisterTFIELDLIST(Cl: TPSRuntimeClassImporter);
+-procedure RIRegisterTFIELDDEFLIST(Cl: TPSRuntimeClassImporter);
+-procedure RIRegisterTFLATLIST(Cl: TPSRuntimeClassImporter);
+ procedure RIRegisterTDEFCOLLECTION(Cl: TPSRuntimeClassImporter);
+ procedure RIRegisterTNAMEDITEM(Cl: TPSRuntimeClassImporter);
+ 
+@@ -28,7 +20,6 @@ procedure RIRegisterTFMTBCDFIELD(Cl: TPSRuntimeClassImporter);
+ {$ENDIF}
+ procedure RIRegisterTBCDFIELD(Cl: TPSRuntimeClassImporter);
+ 
+-{$ENDIF}
+ 
+ procedure RIRegisterTGRAPHICFIELD(Cl: TPSRuntimeClassImporter);
+ procedure RIRegisterTMEMOFIELD(Cl: TPSRuntimeClassImporter);
+@@ -59,7 +50,7 @@ procedure RIRegisterTFIELDDEF(Cl: TPSRuntimeClassImporter);
+ procedure RIRegister_DB(CL: TPSRuntimeClassImporter);
+ 
+ implementation
+-Uses DB, {$IFDEF DELPHI6UP}{$IFNDEF FPC}FMTBcd, MaskUtils,{$ENDIF}{$ENDIF}Classes;
++Uses DB, {$IFDEF DELPHI6UP}FMTBcd, MaskUtils,{$ENDIF}Classes;
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TDataset'}{$ENDIF}
+ {$IFDEF class_helper_present}
+@@ -78,12 +69,10 @@ type
+     procedure ONDELETEERROR_R( var T: TDATASETERROREVENT);
+     procedure ONCALCFIELDS_W( const T: TDATASETNOTIFYEVENT);
+     procedure ONCALCFIELDS_R( var T: TDATASETNOTIFYEVENT);
+-    {$IFNDEF FPC}
+     procedure AFTERREFRESH_W( const T: TDATASETNOTIFYEVENT);
+     procedure AFTERREFRESH_R( var T: TDATASETNOTIFYEVENT);
+     procedure BEFOREREFRESH_W( const T: TDATASETNOTIFYEVENT);
+     procedure BEFOREREFRESH_R( var T: TDATASETNOTIFYEVENT);
+-    {$ENDIF}
+     procedure AFTERSCROLL_W( const T: TDATASETNOTIFYEVENT);
+     procedure AFTERSCROLL_R( var T: TDATASETNOTIFYEVENT);
+     procedure BEFORESCROLL_W( const T: TDATASETNOTIFYEVENT);
+@@ -127,18 +116,12 @@ type
+     procedure FILTER_W( const T: String);
+     procedure FILTER_R( var T: String);
+     procedure STATE_R( var T: TDATASETSTATE);
+-    {$IFNDEF FPC}
+     procedure SPARSEARRAYS_W( const T: BOOLEAN);
+     procedure SPARSEARRAYS_R( var T: BOOLEAN);
+-    {$ENDIF}
+     procedure RECORDSIZE_R( var T: WORD);
+     procedure RECNO_W( const T: INTEGER);
+     procedure RECNO_R( var T: INTEGER);
+     procedure RECORDCOUNT_R( var T: INTEGER);
+-    {$IFNDEF FPC}
+-    procedure OBJECTVIEW_W( const T: BOOLEAN);
+-    procedure OBJECTVIEW_R( var T: BOOLEAN);
+-    {$ENDIF}
+     procedure MODIFIED_R( var T: BOOLEAN);
+     {$IFDEF DELPHI6UP}
+     procedure ISUNIDIRECTIONAL_R( var T: BOOLEAN);
+@@ -147,18 +130,10 @@ type
+     procedure FIELDVALUES_W( const T: VARIANT; const t1: String);
+     procedure FIELDVALUES_R( var T: VARIANT; const t1: String);
+     procedure FIELDS_R( var T: TFIELDS);
+-    {$IFNDEF FPC}
+-    procedure FIELDLIST_R( var T: TFIELDLIST);
+-    procedure FIELDDEFLIST_R( var T: TFIELDDEFLIST);
+     procedure FIELDDEFS_W( const T: TFIELDDEFS);
+     procedure FIELDDEFS_R( var T: TFIELDDEFS);
+     procedure BLOCKREADSIZE_W( const T: INTEGER);
+     procedure BLOCKREADSIZE_R( var T: INTEGER);
+-    procedure DESIGNER_R( var T: TDATASETDESIGNER);
+-    procedure DATASETFIELD_W( const T: TDATASETFIELD);
+-    procedure DATASETFIELD_R( var T: TDATASETFIELD);
+-    procedure AGGFIELDS_R( var T: TFIELDS);
+-    {$ENDIF}
+     procedure FIELDCOUNT_R( var T: INTEGER);
+     procedure EOF_R( var T: BOOLEAN);
+     procedure DEFAULTFIELDS_R( var T: BOOLEAN);
+@@ -206,7 +181,6 @@ begin Self.ONCALCFIELDS := T; end;
+ procedure TDataset_PSHelper.ONCALCFIELDS_R( var T: TDATASETNOTIFYEVENT);
+ begin T := Self.ONCALCFIELDS; end;
+ 
+-{$IFNDEF FPC}
+ procedure TDataset_PSHelper.AFTERREFRESH_W( const T: TDATASETNOTIFYEVENT);
+ begin Self.AFTERREFRESH := T; end;
+ 
+@@ -219,7 +193,6 @@ begin Self.BEFOREREFRESH := T; end;
+ procedure TDataset_PSHelper.BEFOREREFRESH_R( var T: TDATASETNOTIFYEVENT);
+ begin T := Self.BEFOREREFRESH; end;
+ 
+-{$ENDIF}
+ 
+ procedure TDataset_PSHelper.AFTERSCROLL_W( const T: TDATASETNOTIFYEVENT);
+ begin Self.AFTERSCROLL := T; end;
+@@ -350,13 +323,11 @@ begin T := Self.FILTER; end;
+ procedure TDataset_PSHelper.STATE_R( var T: TDATASETSTATE);
+ begin T := Self.STATE; end;
+ 
+-{$IFNDEF FPC}
+ procedure TDataset_PSHelper.SPARSEARRAYS_W( const T: BOOLEAN);
+ begin Self.SPARSEARRAYS := T; end;
+ 
+ procedure TDataset_PSHelper.SPARSEARRAYS_R( var T: BOOLEAN);
+ begin T := Self.SPARSEARRAYS; end;
+-{$ENDIF}
+ 
+ procedure TDataset_PSHelper.RECORDSIZE_R( var T: WORD);
+ begin T := Self.RECORDSIZE; end;
+@@ -370,13 +341,7 @@ begin T := Self.RECNO; end;
+ procedure TDataset_PSHelper.RECORDCOUNT_R( var T: INTEGER);
+ begin T := Self.RECORDCOUNT; end;
+ 
+-{$IFNDEF FPC}
+-procedure TDataset_PSHelper.OBJECTVIEW_W( const T: BOOLEAN);
+-begin Self.OBJECTVIEW := T; end;
+ 
+-procedure TDataset_PSHelper.OBJECTVIEW_R( var T: BOOLEAN);
+-begin T := Self.OBJECTVIEW; end;
+-{$ENDIF}
+ 
+ procedure TDataset_PSHelper.MODIFIED_R( var T: BOOLEAN);
+ begin T := Self.MODIFIED; end;
+@@ -398,14 +363,9 @@ begin T := Self.FIELDVALUES[t1]; end;
+ procedure TDataset_PSHelper.FIELDS_R( var T: TFIELDS);
+ begin T := Self.FIELDS; end;
+ 
+-{$IFNDEF FPC}
+ 
+-procedure TDataset_PSHelper.FIELDLIST_R( var T: TFIELDLIST);
+-begin T := Self.FIELDLIST; end;
+ 
+ 
+-procedure TDataset_PSHelper.FIELDDEFLIST_R( var T: TFIELDDEFLIST);
+-begin T := Self.FIELDDEFLIST; end;
+ 
+ procedure TDataset_PSHelper.FIELDDEFS_W( const T: TFIELDDEFS);
+ begin Self.FIELDDEFS := T; end;
+@@ -419,25 +379,16 @@ begin Self.BLOCKREADSIZE := T; end;
+ procedure TDataset_PSHelper.BLOCKREADSIZE_R( var T: INTEGER);
+ begin T := Self.BLOCKREADSIZE; end;
+ 
+-procedure TDataset_PSHelper.DESIGNER_R( var T: TDATASETDESIGNER);
+-begin T := Self.DESIGNER; end;
+ 
+ 
+-procedure TDataset_PSHelper.DATASETFIELD_W( const T: TDATASETFIELD);
+-begin Self.DATASETFIELD := T; end;
+ 
+ 
+ 
+-procedure TDataset_PSHelper.DATASETFIELD_R( var T: TDATASETFIELD);
+-begin T := Self.DATASETFIELD; end;
+ 
+ 
+-procedure TDataset_PSHelper.AGGFIELDS_R( var T: TFIELDS);
+-begin T := Self.AGGFIELDS; end;
+ 
+ 
+ 
+-{$ENDIF}
+ 
+ procedure TDataset_PSHelper.FIELDCOUNT_R( var T: INTEGER);
+ begin T := Self.FIELDCOUNT; end;
+@@ -561,20 +512,12 @@ with Cl.Add(TDATASET) do
+   RegisterPropertyHelper(@TDataset.AFTERDELETE_R,@TDataset.AFTERDELETE_W,'AfterDelete');
+   RegisterPropertyHelper(@TDataset.BEFORESCROLL_R,@TDataset.BEFORESCROLL_W,'BeforeScroll');
+   RegisterPropertyHelper(@TDataset.AFTERSCROLL_R,@TDataset.AFTERSCROLL_W,'AfterScroll');
+-  {$IFNDEF FPC}
+-  RegisterPropertyHelper(@TDataset.FIELDLIST_R,nil,'FieldList');
+-  RegisterPropertyHelper(@TDataset.DESIGNER_R,nil,'Designer');
+   RegisterPropertyHelper(@TDataset.BLOCKREADSIZE_R,@TDataset.BLOCKREADSIZE_W,'BlockReadSize');
+   RegisterPropertyHelper(@TDataset.BEFOREREFRESH_R,@TDataset.BEFOREREFRESH_W,'BeforeRefresh');
+   RegisterPropertyHelper(@TDataset.AFTERREFRESH_R,@TDataset.AFTERREFRESH_W,'AfterRefresh');
+-  RegisterPropertyHelper(@TDataset.AGGFIELDS_R,nil,'AggFields');
+-  RegisterPropertyHelper(@TDataset.DATASETFIELD_R,@TDataset.DATASETFIELD_W,'DataSetField');
+-  RegisterPropertyHelper(@TDataset.OBJECTVIEW_R,@TDataset.OBJECTVIEW_W,'ObjectView');
+   RegisterPropertyHelper(@TDataset.SPARSEARRAYS_R,@TDataset.SPARSEARRAYS_W,'SparseArrays');
+   RegisterPropertyHelper(@TDataset.FIELDDEFS_R,@TDataset.FIELDDEFS_W,'FieldDefs');
+-  RegisterPropertyHelper(@TDataset.FIELDDEFLIST_R,nil,'FieldDefList');
+ 
+-  {$ENDIF}
+   RegisterEventPropertyHelper(@TDataset.ONCALCFIELDS_R,@TDataset.ONCALCFIELDS_W,'OnCalcFields');
+   RegisterEventPropertyHelper(@TDataset.ONDELETEERROR_R,@TDataset.ONDELETEERROR_W,'OnDeleteError');
+   RegisterEventPropertyHelper(@TDataset.ONEDITERROR_R,@TDataset.ONEDITERROR_W,'OnEditError');
+@@ -620,7 +563,6 @@ begin Self.ONCALCFIELDS := T; end;
+ procedure TDATASETONCALCFIELDS_R(Self: TDATASET; var T: TDATASETNOTIFYEVENT);
+ begin T := Self.ONCALCFIELDS; end;
+ 
+-{$IFNDEF FPC}
+ procedure TDATASETAFTERREFRESH_W(Self: TDATASET; const T: TDATASETNOTIFYEVENT);
+ begin Self.AFTERREFRESH := T; end;
+ 
+@@ -633,7 +575,6 @@ begin Self.BEFOREREFRESH := T; end;
+ procedure TDATASETBEFOREREFRESH_R(Self: TDATASET; var T: TDATASETNOTIFYEVENT);
+ begin T := Self.BEFOREREFRESH; end;
+ 
+-{$ENDIF}
+ 
+ procedure TDATASETAFTERSCROLL_W(Self: TDATASET; const T: TDATASETNOTIFYEVENT);
+ begin Self.AFTERSCROLL := T; end;
+@@ -764,13 +705,11 @@ begin T := Self.FILTER; end;
+ procedure TDATASETSTATE_R(Self: TDATASET; var T: TDATASETSTATE);
+ begin T := Self.STATE; end;
+ 
+-{$IFNDEF FPC}
+ procedure TDATASETSPARSEARRAYS_W(Self: TDATASET; const T: BOOLEAN);
+ begin Self.SPARSEARRAYS := T; end;
+ 
+ procedure TDATASETSPARSEARRAYS_R(Self: TDATASET; var T: BOOLEAN);
+ begin T := Self.SPARSEARRAYS; end;
+-{$ENDIF}
+ 
+ procedure TDATASETRECORDSIZE_R(Self: TDATASET; var T: WORD);
+ begin T := Self.RECORDSIZE; end;
+@@ -784,13 +723,11 @@ begin T := Self.RECNO; end;
+ procedure TDATASETRECORDCOUNT_R(Self: TDATASET; var T: INTEGER);
+ begin T := Self.RECORDCOUNT; end;
+ 
+-{$IFNDEF FPC}
+ procedure TDATASETOBJECTVIEW_W(Self: TDATASET; const T: BOOLEAN);
+ begin Self.OBJECTVIEW := T; end;
+ 
+ procedure TDATASETOBJECTVIEW_R(Self: TDATASET; var T: BOOLEAN);
+ begin T := Self.OBJECTVIEW; end;
+-{$ENDIF}
+ 
+ procedure TDATASETMODIFIED_R(Self: TDATASET; var T: BOOLEAN);
+ begin T := Self.MODIFIED; end;
+@@ -812,7 +749,6 @@ begin T := Self.FIELDVALUES[t1]; end;
+ procedure TDATASETFIELDS_R(Self: TDATASET; var T: TFIELDS);
+ begin T := Self.FIELDS; end;
+ 
+-{$IFNDEF FPC}
+ 
+ procedure TDATASETFIELDLIST_R(Self: TDATASET; var T: TFIELDLIST);
+ begin T := Self.FIELDLIST; end;
+@@ -851,7 +787,6 @@ begin T := Self.AGGFIELDS; end;
+ 
+ 
+ 
+-{$ENDIF}
+ 
+ procedure TDATASETFIELDCOUNT_R(Self: TDATASET; var T: INTEGER);
+ begin T := Self.FIELDCOUNT; end;
+@@ -975,7 +910,6 @@ with Cl.Add(TDATASET) do
+   RegisterPropertyHelper(@TDATASETAFTERDELETE_R,@TDATASETAFTERDELETE_W,'AfterDelete');
+   RegisterPropertyHelper(@TDATASETBEFORESCROLL_R,@TDATASETBEFORESCROLL_W,'BeforeScroll');
+   RegisterPropertyHelper(@TDATASETAFTERSCROLL_R,@TDATASETAFTERSCROLL_W,'AfterScroll');
+-  {$IFNDEF FPC}
+   RegisterPropertyHelper(@TDATASETFIELDLIST_R,nil,'FieldList');
+   RegisterPropertyHelper(@TDATASETDESIGNER_R,nil,'Designer');
+   RegisterPropertyHelper(@TDATASETBLOCKREADSIZE_R,@TDATASETBLOCKREADSIZE_W,'BlockReadSize');
+@@ -988,7 +922,6 @@ with Cl.Add(TDATASET) do
+   RegisterPropertyHelper(@TDATASETFIELDDEFS_R,@TDATASETFIELDDEFS_W,'FieldDefs');
+   RegisterPropertyHelper(@TDATASETFIELDDEFLIST_R,nil,'FieldDefList');
+ 
+-  {$ENDIF}
+   RegisterEventPropertyHelper(@TDATASETONCALCFIELDS_R,@TDATASETONCALCFIELDS_W,'OnCalcFields');
+   RegisterEventPropertyHelper(@TDATASETONDELETEERROR_R,@TDATASETONDELETEERROR_W,'OnDeleteError');
+   RegisterEventPropertyHelper(@TDATASETONEDITERROR_R,@TDATASETONEDITERROR_W,'OnEditError');
+@@ -1026,7 +959,7 @@ begin T := Self.ITEMS[t1]; end;
+ procedure RIRegisterTPARAMS(Cl: TPSRuntimeClassImporter);
+ Begin
+   with Cl.Add(TParams) do begin
+-  //  RegisterMethod(@TParams.ASSIGNVALUES, 'AssignValues');
++    RegisterMethod(@TParams.ASSIGNVALUES, 'AssignValues');
+     RegisterMethod(@TParams.ADDPARAM, 'AddParam');
+     RegisterMethod(@TParams.REMOVEPARAM, 'RemoveParam');
+     RegisterMethod(@TParams.CREATEPARAM, 'CreateParam');
+@@ -1130,14 +1063,12 @@ type
+     procedure ASBOOLEAN_R( var T: BOOLEAN);
+     procedure ASBLOB_W( const T: TBLOBDATA);
+     procedure ASBLOB_R( var T: TBLOBDATA);
+-    {$IFNDEF FPC}
+     {$IFDEF DELPHI6UP}
+     procedure ASFMTBCD_W( const T: TBCD);
+     procedure ASFMTBCD_R( var T: TBCD);
+     {$ENDIF}
+     procedure ASBCD_W( const T: CURRENCY);
+     procedure ASBCD_R( var T: CURRENCY);
+-    {$ENDIF}
+   end;
+ 
+ procedure TPARAM_PSHelper.VALUE_W( const T: VARIANT);
+@@ -1281,7 +1212,6 @@ begin Self.ASBLOB := T; end;
+ procedure TPARAM_PSHelper.ASBLOB_R( var T: TBLOBDATA);
+ begin T := Self.ASBLOB; end;
+ 
+-{$IFNDEF FPC}
+ 
+ {$IFDEF DELPHI6UP}
+ procedure TPARAM_PSHelper.ASFMTBCD_W( const T: TBCD);
+@@ -1295,7 +1225,6 @@ begin Self.ASBCD := T; end;
+ 
+ procedure TPARAM_PSHelper.ASBCD_R( var T: CURRENCY);
+ begin T := Self.ASBCD; end;
+-{$ENDIF}
+ procedure RIRegisterTPARAM(Cl: TPSRuntimeClassImporter);
+ Begin
+   with Cl.Add(TPARAM) do begin
+@@ -1308,12 +1237,10 @@ Begin
+     RegisterMethod(@TParam.LOADFROMSTREAM, 'LoadFromStream');
+   //  RegisterMethod(@TParam.SETBLOBDATA, 'SetBlobData');
+   //  RegisterMethod(@TParam.SETDATA, 'SetData');
+-    {$IFNDEF FPC}
+     RegisterPropertyHelper(@TParam.ASBCD_R,@TParam.ASBCD_W,'AsBCD');
+   {$IFDEF DELPHI6UP}
+     RegisterPropertyHelper(@TParam.ASFMTBCD_R,@TParam.ASFMTBCD_W,'AsFMTBCD');
+   {$ENDIF}
+-    {$ENDIF}
+     RegisterPropertyHelper(@TParam.ASBLOB_R,@TParam.ASBLOB_W,'AsBlob');
+     RegisterPropertyHelper(@TParam.ASBOOLEAN_R,@TParam.ASBOOLEAN_W,'AsBoolean');
+     RegisterPropertyHelper(@TParam.ASCURRENCY_R,@TParam.ASCURRENCY_W,'AsCurrency');
+@@ -1484,7 +1411,6 @@ begin Self.ASBLOB := T; end;
+ procedure TPARAMASBLOB_R(Self: TPARAM; var T: TBLOBDATA);
+ begin T := Self.ASBLOB; end;
+ 
+-{$IFNDEF FPC}
+ 
+ {$IFDEF DELPHI6UP}
+ procedure TPARAMASFMTBCD_W(Self: TPARAM; const T: TBCD);
+@@ -1498,7 +1424,6 @@ begin Self.ASBCD := T; end;
+ 
+ procedure TPARAMASBCD_R(Self: TPARAM; var T: CURRENCY);
+ begin T := Self.ASBCD; end;
+-{$ENDIF}
+ procedure RIRegisterTPARAM(Cl: TPSRuntimeClassImporter);
+ Begin
+ with Cl.Add(TPARAM) do
+@@ -1512,12 +1437,10 @@ with Cl.Add(TPARAM) do
+   RegisterMethod(@TPARAM.LOADFROMSTREAM, 'LoadFromStream');
+ //  RegisterMethod(@TPARAM.SETBLOBDATA, 'SetBlobData');
+ //  RegisterMethod(@TPARAM.SETDATA, 'SetData');
+-  {$IFNDEF FPC}
+   RegisterPropertyHelper(@TPARAMASBCD_R,@TPARAMASBCD_W,'AsBCD');
+ {$IFDEF DELPHI6UP}
+   RegisterPropertyHelper(@TPARAMASFMTBCD_R,@TPARAMASFMTBCD_W,'AsFMTBCD');
+ {$ENDIF}
+-  {$ENDIF}
+   RegisterPropertyHelper(@TPARAMASBLOB_R,@TPARAMASBLOB_W,'AsBlob');
+   RegisterPropertyHelper(@TPARAMASBOOLEAN_R,@TPARAMASBOOLEAN_W,'AsBoolean');
+   RegisterPropertyHelper(@TPARAMASCURRENCY_R,@TPARAMASCURRENCY_W,'AsCurrency');
+@@ -1549,199 +1472,12 @@ end;
+ {$ENDIF}
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
+-{$IFDEF DELPHI10UP}{$REGION 'TReferenceField'}{$ENDIF}
+-{$IFDEF class_helper_present}
+-
+-{$IFNDEF FPC}
+-type
+-  TReferenceField_PSHelper = class helper for TReferenceField
+-  public
+-    procedure REFERENCETABLENAME_W(const T: String);
+-    procedure REFERENCETABLENAME_R(var T: String);
+-  end;
+-
+-procedure TReferenceField_PSHelper.REFERENCETABLENAME_W(const T: String);
+-begin Self.REFERENCETABLENAME := T; end;
+-
+-procedure TReferenceField_PSHelper.REFERENCETABLENAME_R(var T: String);
+-begin T := Self.REFERENCETABLENAME; end;
+-
+-procedure RIRegisterTREFERENCEFIELD(Cl: TPSRuntimeClassImporter);
+-Begin
+-with Cl.Add(TReferenceField) do
+-  begin
+-  RegisterPropertyHelper(@TReferenceField.REFERENCETABLENAME_R,@TReferenceField.REFERENCETABLENAME_W,'ReferenceTableName');
+-  end;
+-end;
+-
+-{$ENDIF}
+-
+-{$ELSE}
+-
+-{$IFNDEF FPC}
+-procedure TREFERENCEFIELDREFERENCETABLENAME_W(Self: TReferenceField; const T: String);
+-begin Self.REFERENCETABLENAME := T; end;
+-
+-procedure TREFERENCEFIELDREFERENCETABLENAME_R(Self: TReferenceField; var T: String);
+-begin T := Self.REFERENCETABLENAME; end;
+-
+-procedure RIRegisterTREFERENCEFIELD(Cl: TPSRuntimeClassImporter);
+-Begin
+-with Cl.Add(TREFERENCEFIELD) do
+-  begin
+-  RegisterPropertyHelper(@TREFERENCEFIELDREFERENCETABLENAME_R,@TREFERENCEFIELDREFERENCETABLENAME_W,'ReferenceTableName');
+-  end;
+-end;
+-{$ENDIF}
+-{$ENDIF}
+-
+-{$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+-
+-{$IFDEF DELPHI10UP}{$REGION 'TDatasetField'}{$ENDIF}
+-{$IFDEF class_helper_present}
+-{$IFNDEF FPC}
+-type
+-  TDatasetField_PSHelper = class helper for TDatasetField
+-  public
+-    procedure INCLUDEOBJECTFIELD_W(const T: BOOLEAN);
+-    procedure INCLUDEOBJECTFIELD_R(var T: BOOLEAN);
+-    procedure NESTEDDATASET_R(var T: TDATASET);
+-  end;
+-procedure TDatasetField_PSHelper.INCLUDEOBJECTFIELD_W(const T: BOOLEAN);
+-begin Self.INCLUDEOBJECTFIELD := T; end;
+-
+-procedure TDatasetField_PSHelper.INCLUDEOBJECTFIELD_R(var T: BOOLEAN);
+-begin T := Self.INCLUDEOBJECTFIELD; end;
+-
+-procedure TDatasetField_PSHelper.NESTEDDATASET_R(var T: TDATASET);
+-begin T := Self.NESTEDDATASET; end;
+-
+-procedure RIRegisterTDATASETFIELD(Cl: TPSRuntimeClassImporter);
+-Begin
+-  with Cl.Add(TDataSetField) do begin
+-    RegisterPropertyHelper(@TDataSetField.NESTEDDATASET_R,nil,'NestedDataSet');
+-    RegisterPropertyHelper(@TDataSetField.INCLUDEOBJECTFIELD_R,@TDataSetField.INCLUDEOBJECTFIELD_W,'IncludeObjectField');
+-  end;
+-end;
+-
+-{$ENDIF}
+-{$ELSE}
+-{$IFNDEF FPC}
+-procedure TDATASETFIELDINCLUDEOBJECTFIELD_W(Self: TDATASETFIELD; const T: BOOLEAN);
+-begin Self.INCLUDEOBJECTFIELD := T; end;
+-
+-procedure TDATASETFIELDINCLUDEOBJECTFIELD_R(Self: TDATASETFIELD; var T: BOOLEAN);
+-begin T := Self.INCLUDEOBJECTFIELD; end;
+-
+-procedure TDATASETFIELDNESTEDDATASET_R(Self: TDATASETFIELD; var T: TDATASET);
+-begin T := Self.NESTEDDATASET; end;
+-
+-procedure RIRegisterTDATASETFIELD(Cl: TPSRuntimeClassImporter);
+-Begin
+-with Cl.Add(TDATASETFIELD) do
+-  begin
+-  RegisterPropertyHelper(@TDATASETFIELDNESTEDDATASET_R,nil,'NestedDataSet');
+-  RegisterPropertyHelper(@TDATASETFIELDINCLUDEOBJECTFIELD_R,@TDATASETFIELDINCLUDEOBJECTFIELD_W,'IncludeObjectField');
+-  end;
+-end;
+-
+-{$ENDIF}
+-{$ENDIF}
+-{$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+-
+-{$IFDEF DELPHI10UP}{$REGION 'TObjectField'}{$ENDIF}
+-{$IFNDEF FPC}
+-{$IFDEF class_helper_present}
+-type
+-  TObjectField_PSHelper = class helper for TObjectField
+-  public
+-    procedure OBJECTTYPE_W(const T: String);
+-    procedure OBJECTTYPE_R(var T: String);
+-    procedure UNNAMED_R(var T: BOOLEAN);
+-    procedure FIELDVALUES_W(const T: VARIANT; const t1: INTEGER);
+-    procedure FIELDVALUES_R(var T: VARIANT; const t1: INTEGER);
+-    procedure FIELDS_R(var T: TFIELDS);
+-    procedure FIELDCOUNT_R(var T: INTEGER);
+-  end;
+-procedure TObjectField_PSHelper.OBJECTTYPE_W(const T: String);
+-begin Self.OBJECTTYPE := T; end;
+-
+-procedure TObjectField_PSHelper.OBJECTTYPE_R(var T: String);
+-begin T := Self.OBJECTTYPE; end;
+-
+-procedure TObjectField_PSHelper.UNNAMED_R(var T: BOOLEAN);
+-begin T := Self.UNNAMED; end;
+-
+-procedure TObjectField_PSHelper.FIELDVALUES_W(const T: VARIANT; const t1: INTEGER);
+-begin Self.FIELDVALUES[t1] := T; end;
+-
+-procedure TObjectField_PSHelper.FIELDVALUES_R(var T: VARIANT; const t1: INTEGER);
+-begin T := Self.FIELDVALUES[t1]; end;
+-
+-procedure TObjectField_PSHelper.FIELDS_R(var T: TFIELDS);
+-begin T := Self.FIELDS; end;
+-
+-procedure TObjectField_PSHelper.FIELDCOUNT_R(var T: INTEGER);
+-begin T := Self.FIELDCOUNT; end;
+-
+-procedure RIRegisterTOBJECTFIELD(Cl: TPSRuntimeClassImporter);
+-Begin
+-with Cl.Add(TObjectField) do
+-  begin
+-  RegisterPropertyHelper(@TObjectField.FIELDCOUNT_R,nil,'FieldCount');
+-  RegisterPropertyHelper(@TObjectField.FIELDS_R,nil,'Fields');
+-  RegisterPropertyHelper(@TObjectField.FIELDVALUES_R,@TObjectField.FIELDVALUES_W,'FieldValues');
+-  RegisterPropertyHelper(@TObjectField.UNNAMED_R,nil,'UnNamed');
+-  RegisterPropertyHelper(@TObjectField.OBJECTTYPE_R,@TObjectField.OBJECTTYPE_W,'ObjectType');
+-  end;
+-end;
+-{$ELSE}
+-procedure TOBJECTFIELDOBJECTTYPE_W(Self: TOBJECTFIELD; const T: String);
+-begin Self.OBJECTTYPE := T; end;
+-
+-procedure TOBJECTFIELDOBJECTTYPE_R(Self: TOBJECTFIELD; var T: String);
+-begin T := Self.OBJECTTYPE; end;
+-
+-procedure TOBJECTFIELDUNNAMED_R(Self: TOBJECTFIELD; var T: BOOLEAN);
+-begin T := Self.UNNAMED; end;
+-
+-procedure TOBJECTFIELDFIELDVALUES_W(Self: TOBJECTFIELD; const T: VARIANT; const t1: INTEGER);
+-begin Self.FIELDVALUES[t1] := T; end;
+-
+-procedure TOBJECTFIELDFIELDVALUES_R(Self: TOBJECTFIELD; var T: VARIANT; const t1: INTEGER);
+-begin T := Self.FIELDVALUES[t1]; end;
+-
+-procedure TOBJECTFIELDFIELDS_R(Self: TOBJECTFIELD; var T: TFIELDS);
+-begin T := Self.FIELDS; end;
+-
+-procedure TOBJECTFIELDFIELDCOUNT_R(Self: TOBJECTFIELD; var T: INTEGER);
+-begin T := Self.FIELDCOUNT; end;
+-
+-procedure RIRegisterTOBJECTFIELD(Cl: TPSRuntimeClassImporter);
+-Begin
+-with Cl.Add(TOBJECTFIELD) do
+-  begin
+-  RegisterPropertyHelper(@TOBJECTFIELDFIELDCOUNT_R,nil,'FieldCount');
+-  RegisterPropertyHelper(@TOBJECTFIELDFIELDS_R,nil,'Fields');
+-  RegisterPropertyHelper(@TOBJECTFIELDFIELDVALUES_R,@TOBJECTFIELDFIELDVALUES_W,'FieldValues');
+-  RegisterPropertyHelper(@TOBJECTFIELDUNNAMED_R,nil,'UnNamed');
+-  RegisterPropertyHelper(@TOBJECTFIELDOBJECTTYPE_R,@TOBJECTFIELDOBJECTTYPE_W,'ObjectType');
+-  end;
+-end;
+-{$ENDIF}
+-{$ENDIF}
+-{$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+-
+ {$IFDEF DELPHI10UP}{$REGION 'TBlobField'}{$ENDIF}
+ {$IFDEF class_helper_present}
+ type
+   TBlobField_PSHelper = class helper for TBlobField
+   public
+-    {$IFNDEF FPC}
+     {$IFDEF DELPHI6UP}
+-    procedure GRAPHICHEADER_W(const T: BOOLEAN);
+-    procedure GRAPHICHEADER_R(var T: BOOLEAN);
+-    {$ENDIF}
+     {$ENDIF}
+     procedure BLOBTYPE_W(const T: TBLOBTYPE);
+     procedure BLOBTYPE_R(var T: TBLOBTYPE);
+@@ -1754,14 +1490,8 @@ type
+     procedure BLOBSIZE_R(var T: INTEGER);
+   end;
+ 
+-{$IFNDEF FPC}
+ {$IFDEF DELPHI6UP}
+-procedure TBlobField_PSHelper.GRAPHICHEADER_W(const T: BOOLEAN);
+-begin Self.GRAPHICHEADER := T; end;
+ 
+-procedure TBlobField_PSHelper.GRAPHICHEADER_R(var T: BOOLEAN);
+-begin T := Self.GRAPHICHEADER; end;
+-{$ENDIF}
+ {$ENDIF}
+ 
+ procedure TBlobField_PSHelper.BLOBTYPE_W(const T: TBLOBTYPE);
+@@ -1822,15 +1552,11 @@ with Cl.Add(TBLOBFIELD) do
+   RegisterPropertyHelper(@TBlobField.VALUE_R,@TBlobField.VALUE_W,'Value');
+   RegisterPropertyHelper(@TBlobField.TRANSLITERATE_R,@TBlobField.TRANSLITERATE_W,'Transliterate');
+   RegisterPropertyHelper(@TBlobField.BLOBTYPE_R,@TBlobField.BLOBTYPE_W,'BlobType');
+-{$IFNDEF FPC}
+ {$IFDEF DELPHI6UP}
+-  RegisterPropertyHelper(@TBlobField.GRAPHICHEADER_R,@TBlobField.GRAPHICHEADER_W,'GraphicHeader');
+-{$ENDIF}
+ {$ENDIF}
+   end;
+ end;
+ {$ELSE}
+-{$IFNDEF FPC}
+ {$IFDEF DELPHI6UP}
+ procedure TBLOBFIELDGRAPHICHEADER_W(Self: TBLOBFIELD; const T: BOOLEAN);
+ begin Self.GRAPHICHEADER := T; end;
+@@ -1838,7 +1564,6 @@ begin Self.GRAPHICHEADER := T; end;
+ procedure TBLOBFIELDGRAPHICHEADER_R(Self: TBLOBFIELD; var T: BOOLEAN);
+ begin T := Self.GRAPHICHEADER; end;
+ {$ENDIF}
+-{$ENDIF}
+ 
+ procedure TBLOBFIELDBLOBTYPE_W(Self: TBLOBFIELD; const T: TBLOBTYPE);
+ begin Self.BLOBTYPE := T; end;
+@@ -1898,10 +1623,8 @@ with Cl.Add(TBLOBFIELD) do
+   RegisterPropertyHelper(@TBLOBFIELDVALUE_R,@TBLOBFIELDVALUE_W,'Value');
+   RegisterPropertyHelper(@TBLOBFIELDTRANSLITERATE_R,@TBLOBFIELDTRANSLITERATE_W,'Transliterate');
+   RegisterPropertyHelper(@TBLOBFIELDBLOBTYPE_R,@TBLOBFIELDBLOBTYPE_W,'BlobType');
+-{$IFNDEF FPC}
+ {$IFDEF DELPHI6UP}
+   RegisterPropertyHelper(@TBLOBFIELDGRAPHICHEADER_R,@TBLOBFIELDGRAPHICHEADER_W,'GraphicHeader');
+-{$ENDIF}
+ {$ENDIF}
+   end;
+ end;
+@@ -1909,7 +1632,7 @@ end;
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TFMTBCDField'}{$ENDIF}
+-{$IFNDEF FPC}{$IFDEF DELPHI6UP}
++{$IFDEF DELPHI6UP}
+ {$IFDEF class_helper_present}
+ type
+   TFMTBCDField_PSHelper = class helper for TFMTBCDField
+@@ -2013,11 +1736,10 @@ with Cl.Add(TFMTBCDFIELD) do
+ end;
+ 
+ {$ENDIF}
+-{$ENDIF}{$ENDIF}
++{$ENDIF}
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TBCDField'}{$ENDIF}
+-{$IFNDEF FPC}
+ {$IFDEF class_helper_present}
+ type
+   TBCDField_PSHelper = class helper for TBCDField
+@@ -2117,7 +1839,6 @@ Begin
+   end;
+ end;
+ {$ENDIF class_helper_present}
+-{$ENDIF FPC}
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TDateTimeField'}{$ENDIF}
+@@ -2241,10 +1962,8 @@ type
+     procedure MINVALUE_R(var T: DOUBLE);
+     procedure MAXVALUE_W(const T: DOUBLE);
+     procedure MAXVALUE_R(var T: DOUBLE);
+-    {$IFNDEF FPC}
+     procedure CURRENCY_W(const T: BOOLEAN);
+     procedure CURRENCY_R(var T: BOOLEAN);
+-    {$ENDIF}
+     procedure VALUE_W(const T: DOUBLE);
+     procedure VALUE_R(var T: DOUBLE);
+   end;
+@@ -2267,13 +1986,11 @@ begin Self.MAXVALUE := T; end;
+ procedure TFloatField_PSHelper.MAXVALUE_R(var T: DOUBLE);
+ begin T := Self.MAXVALUE; end;
+ 
+-{$IFNDEF FPC}
+ procedure TFloatField_PSHelper.CURRENCY_W(const T: BOOLEAN);
+ begin Self.CURRENCY := T; end;
+ 
+ procedure TFloatField_PSHelper.CURRENCY_R(var T: BOOLEAN);
+ begin T := Self.CURRENCY; end;
+-{$ENDIF}
+ 
+ procedure TFloatField_PSHelper.VALUE_W(const T: DOUBLE);
+ begin Self.VALUE := T; end;
+@@ -2285,9 +2002,7 @@ procedure RIRegisterTFLOATFIELD(Cl: TPSRuntimeClassImporter);
+ Begin
+   with Cl.Add(TFloatField) do
+     begin
+-    {$IFNDEF FPC}
+     RegisterPropertyHelper(@TFloatField.CURRENCY_R,@TFloatField.CURRENCY_W,'Currency');
+-    {$ENDIF}
+     RegisterPropertyHelper(@TFloatField.VALUE_R,@TFloatField.VALUE_W,'Value');
+     RegisterPropertyHelper(@TFloatField.MAXVALUE_R,@TFloatField.MAXVALUE_W,'MaxValue');
+     RegisterPropertyHelper(@TFloatField.MINVALUE_R,@TFloatField.MINVALUE_W,'MinValue');
+@@ -2313,13 +2028,11 @@ begin Self.MAXVALUE := T; end;
+ procedure TFLOATFIELDMAXVALUE_R(Self: TFLOATFIELD; var T: DOUBLE);
+ begin T := Self.MAXVALUE; end;
+ 
+-{$IFNDEF FPC}
+ procedure TFLOATFIELDCURRENCY_W(Self: TFLOATFIELD; const T: BOOLEAN);
+ begin Self.CURRENCY := T; end;
+ 
+ procedure TFLOATFIELDCURRENCY_R(Self: TFLOATFIELD; var T: BOOLEAN);
+ begin T := Self.CURRENCY; end;
+-{$ENDIF}
+ 
+ procedure TFLOATFIELDVALUE_W(Self: TFLOATFIELD; const T: DOUBLE);
+ begin Self.VALUE := T; end;
+@@ -2331,9 +2044,7 @@ procedure RIRegisterTFLOATFIELD(Cl: TPSRuntimeClassImporter);
+ Begin
+ with Cl.Add(TFLOATFIELD) do
+   begin
+-  {$IFNDEF FPC}
+   RegisterPropertyHelper(@TFLOATFIELDCURRENCY_R,@TFLOATFIELDCURRENCY_W,'Currency');
+-  {$ENDIF}
+   RegisterPropertyHelper(@TFLOATFIELDVALUE_R,@TFLOATFIELDVALUE_W,'Value');
+   RegisterPropertyHelper(@TFLOATFIELDMAXVALUE_R,@TFLOATFIELDMAXVALUE_W,'MaxValue');
+   RegisterPropertyHelper(@TFLOATFIELDMINVALUE_R,@TFLOATFIELDMINVALUE_W,'MinValue');
+@@ -2555,7 +2266,6 @@ end;
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TWideStringField'}{$ENDIF}
+-{$IFNDEF FPC}
+ {$IFDEF class_helper_present}
+ type
+   TWideStringField_PSHelper = class helper for TWideStringField
+@@ -2592,7 +2302,6 @@ with Cl.Add(TWIDESTRINGFIELD) do
+   end;
+ end;
+ {$ENDIF class_helper_present}
+-{$ENDIF FPC}
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TStringField'}{$ENDIF}
+@@ -2600,17 +2309,14 @@ end;
+ type
+   TStringField_PSHelper = class helper for TStringField
+   public
+-    {$IFNDEF FPC}
+     procedure TRANSLITERATE_W(const T: BOOLEAN);
+     procedure TRANSLITERATE_R(var T: BOOLEAN);
+     procedure FIXEDCHAR_W(const T: BOOLEAN);
+     procedure FIXEDCHAR_R(var T: BOOLEAN);
+-    {$ENDIF}
+     procedure VALUE_W(const T: String);
+     procedure VALUE_R(var T: String);
+   end;
+ 
+-{$IFNDEF FPC}
+ procedure TStringField_PSHelper.TRANSLITERATE_W(const T: BOOLEAN);
+ begin Self.TRANSLITERATE := T; end;
+ 
+@@ -2622,7 +2328,6 @@ begin Self.FIXEDCHAR := T; end;
+ 
+ procedure TStringField_PSHelper.FIXEDCHAR_R(var T: BOOLEAN);
+ begin T := Self.FIXEDCHAR; end;
+-{$ENDIF}
+ 
+ procedure TStringField_PSHelper.VALUE_W(const T: String);
+ begin Self.VALUE := T; end;
+@@ -2634,14 +2339,11 @@ procedure RIRegisterTSTRINGFIELD(Cl: TPSRuntimeClassImporter);
+ begin
+   with Cl.Add(TStringField) do begin
+     RegisterPropertyHelper(@TStringField.VALUE_R,@TStringField.VALUE_W,'Value');
+-    {$IFNDEF FPC}
+     RegisterPropertyHelper(@TStringField.FIXEDCHAR_R,@TStringField.FIXEDCHAR_W,'FixedChar');
+     RegisterPropertyHelper(@TStringField.TRANSLITERATE_R,@TStringField.TRANSLITERATE_W,'Transliterate');
+-    {$ENDIF}
+   end;
+ end;
+ {$ELSE}
+-{$IFNDEF FPC}
+ procedure TSTRINGFIELDTRANSLITERATE_W(Self: TStringField; const T: BOOLEAN);
+ begin Self.TRANSLITERATE := T; end;
+ 
+@@ -2653,7 +2355,6 @@ begin Self.FIXEDCHAR := T; end;
+ 
+ procedure TSTRINGFIELDFIXEDCHAR_R(Self: TSTRINGFIELD; var T: BOOLEAN);
+ begin T := Self.FIXEDCHAR; end;
+-{$ENDIF}
+ 
+ 
+ procedure TSTRINGFIELDVALUE_W(Self: TSTRINGFIELD; const T: String);
+@@ -2667,10 +2368,8 @@ Begin
+ with Cl.Add(TSTRINGFIELD) do
+   begin
+   RegisterPropertyHelper(@TSTRINGFIELDVALUE_R,@TSTRINGFIELDVALUE_W,'Value');
+-  {$IFNDEF FPC}
+   RegisterPropertyHelper(@TSTRINGFIELDFIXEDCHAR_R,@TSTRINGFIELDFIXEDCHAR_W,'FixedChar');
+   RegisterPropertyHelper(@TSTRINGFIELDTRANSLITERATE_R,@TSTRINGFIELDTRANSLITERATE_W,'Transliterate');
+-  {$ENDIF}
+   end;
+ end;
+ {$ENDIF class_helper_present}
+@@ -2728,14 +2427,10 @@ type
+     procedure CONSTRAINTERRORMESSAGE_R(var T: String);
+     procedure CUSTOMCONSTRAINT_W(const T: String);
+     procedure CUSTOMCONSTRAINT_R(var T: String);
+-    {$IFNDEF FPC}
+-    procedure AUTOGENERATEVALUE_W(const T: TAUTOREFRESHFLAG);
+-    procedure AUTOGENERATEVALUE_R(var T: TAUTOREFRESHFLAG);
+     procedure VALIDCHARS_W(const T: TFIELDCHARS);
+     procedure VALIDCHARS_R(var T: TFIELDCHARS);
+     procedure PARENTFIELD_W(const T: TOBJECTFIELD);
+     procedure PARENTFIELD_R(var T: TOBJECTFIELD);
+-    {$ENDIF}
+     procedure ALIGNMENT_W(const T: TALIGNMENT);
+     procedure ALIGNMENT_R(var T: TALIGNMENT);
+     procedure VALUE_W(const T: VARIANT);
+@@ -2749,14 +2444,11 @@ type
+     procedure NEWVALUE_W(const T: VARIANT);
+     procedure NEWVALUE_R(var T: VARIANT);
+     procedure LOOKUPLIST_R(var T: TLOOKUPLIST);
+-    {$IFNDEF FPC}
+     procedure LOOKUP_W(const T: BOOLEAN);
+     procedure LOOKUP_R(var T: BOOLEAN);
+-    procedure FULLNAME_R(var T: String);
+     procedure EDITMASKPTR_R(var T: String);
+     procedure EDITMASK_W(const T: String);
+     procedure EDITMASK_R(var T: String);
+-    {$ENDIF}
+     procedure ISNULL_R(var T: BOOLEAN);
+     procedure ISINDEXFIELD_R(var T: BOOLEAN);
+     procedure FIELDNO_R(var T: INTEGER);
+@@ -2786,12 +2478,10 @@ type
+     procedure ASCURRENCY_R(var T: CURRENCY);
+     procedure ASBOOLEAN_W(const T: BOOLEAN);
+     procedure ASBOOLEAN_R(var T: BOOLEAN);
+-    {$IFNDEF FPC}
+     {$IFDEF DELPHI6UP}
+     procedure ASBCD_W(const T: TBCD);
+     procedure ASBCD_R(var T: TBCD);
+     {$ENDIF}
+-    {$ENDIF}
+   end;
+ 
+ procedure TField_PSHelper.ONVALIDATE_W(const T: TFIELDNOTIFYEVENT);
+@@ -2935,12 +2625,7 @@ begin Self.CUSTOMCONSTRAINT := T; end;
+ procedure TField_PSHelper.CUSTOMCONSTRAINT_R(var T: String);
+ begin T := Self.CUSTOMCONSTRAINT; end;
+ 
+-{$IFNDEF FPC}
+-procedure TField_PSHelper.AUTOGENERATEVALUE_W(const T: TAUTOREFRESHFLAG);
+-begin Self.AUTOGENERATEVALUE := T; end;
+ 
+-procedure TField_PSHelper.AUTOGENERATEVALUE_R(var T: TAUTOREFRESHFLAG);
+-begin T := Self.AUTOGENERATEVALUE; end;
+ 
+ procedure TField_PSHelper.VALIDCHARS_W(const T: TFIELDCHARS);
+ begin Self.VALIDCHARS := T; end;
+@@ -2953,7 +2638,6 @@ begin Self.PARENTFIELD := T; end;
+ 
+ procedure TField_PSHelper.PARENTFIELD_R(var T: TOBJECTFIELD);
+ begin T := Self.PARENTFIELD; end;
+-{$ENDIF}
+ 
+ procedure TField_PSHelper.ALIGNMENT_W(const T: TALIGNMENT);
+ begin Self.ALIGNMENT := T; end;
+@@ -2994,15 +2678,12 @@ begin T := Self.NEWVALUE; end;
+ procedure TField_PSHelper.LOOKUPLIST_R(var T: TLOOKUPLIST);
+ begin T := Self.LOOKUPLIST; end;
+ 
+-{$IFNDEF FPC}
+ procedure TField_PSHelper.LOOKUP_W(const T: BOOLEAN);
+ begin Self.LOOKUP := T; end;
+ 
+ procedure TField_PSHelper.LOOKUP_R(var T: BOOLEAN);
+ begin T := Self.LOOKUP; end;
+ 
+-procedure TField_PSHelper.FULLNAME_R(var T: String);
+-begin T := Self.FULLNAME; end;
+ 
+ 
+ procedure TField_PSHelper.EDITMASKPTR_R(var T: String);
+@@ -3014,7 +2695,6 @@ begin Self.EDITMASK := T; end;
+ procedure TField_PSHelper.EDITMASK_R(var T: String);
+ begin T := Self.EDITMASK; end;
+ 
+-{$ENDIF}
+ 
+ procedure TField_PSHelper.ISNULL_R(var T: BOOLEAN);
+ begin T := Self.ISNULL; end;
+@@ -3105,7 +2785,6 @@ begin Self.ASBOOLEAN := T; end;
+ procedure TField_PSHelper.ASBOOLEAN_R(var T: BOOLEAN);
+ begin T := Self.ASBOOLEAN; end;
+ 
+-{$IFNDEF FPC}
+ {$IFDEF DELPHI6UP}
+ procedure TField_PSHelper.ASBCD_W(const T: TBCD);
+ begin Self.ASBCD := T; end;
+@@ -3113,7 +2792,6 @@ begin Self.ASBCD := T; end;
+ procedure TField_PSHelper.ASBCD_R(var T: TBCD);
+ begin T := Self.ASBCD; end;
+ {$ENDIF}
+-{$ENDIF}
+ 
+ procedure RIRegisterTFIELD(Cl: TPSRuntimeClassImporter);
+ Begin
+@@ -3127,21 +2805,17 @@ Begin
+   //  RegisterMethod(@TField.SETDATA, 'SetData');
+     RegisterVirtualMethod(@TField.SETFIELDTYPE, 'SetFieldType');
+   //  RegisterMethod(@TField.VALIDATE, 'Validate');
+-  {$IFNDEF FPC}
+ 
+     RegisterPropertyHelper(@TField.EDITMASK_R,@TField.EDITMASK_W,'EditMask');
+     RegisterPropertyHelper(@TField.EDITMASKPTR_R,nil,'EditMaskPtr');
+     RegisterPropertyHelper(@TField.EDITMASK_R,@TField.EDITMASK_W,'EditMask');
+     RegisterPropertyHelper(@TField.EDITMASKPTR_R,nil,'EditMaskPtr');
+-    RegisterPropertyHelper(@TField.FULLNAME_R,nil,'FullName');
+     RegisterPropertyHelper(@TField.LOOKUP_R,@TField.LOOKUP_W,'Lookup');
+     RegisterPropertyHelper(@TField.PARENTFIELD_R,@TField.PARENTFIELD_W,'ParentField');
+     RegisterPropertyHelper(@TField.VALIDCHARS_R,@TField.VALIDCHARS_W,'ValidChars');
+-    RegisterPropertyHelper(@TField.AUTOGENERATEVALUE_R,@TField.AUTOGENERATEVALUE_W,'AutoGenerateValue');
+ 
+   {$IFDEF DELPHI6UP}
+     RegisterPropertyHelper(@TField.ASBCD_R,@TField.ASBCD_W,'AsBCD');
+-  {$ENDIF}
+   {$ENDIF}
+     RegisterPropertyHelper(@TField.ASBOOLEAN_R,@TField.ASBOOLEAN_W,'AsBoolean');
+     RegisterPropertyHelper(@TField.ASCURRENCY_R,@TField.ASCURRENCY_W,'AsCurrency');
+@@ -3339,7 +3013,6 @@ begin Self.CUSTOMCONSTRAINT := T; end;
+ procedure TFIELDCUSTOMCONSTRAINT_R(Self: TFIELD; var T: String);
+ begin T := Self.CUSTOMCONSTRAINT; end;
+ 
+-{$IFNDEF FPC}
+ procedure TFIELDAUTOGENERATEVALUE_W(Self: TFIELD; const T: TAUTOREFRESHFLAG);
+ begin Self.AUTOGENERATEVALUE := T; end;
+ 
+@@ -3361,7 +3034,6 @@ begin T := Self.PARENTFIELD; end;
+ 
+ 
+ 
+-{$ENDIF}
+ 
+ procedure TFIELDALIGNMENT_W(Self: TFIELD; const T: TALIGNMENT);
+ begin Self.ALIGNMENT := T; end;
+@@ -3402,7 +3074,6 @@ begin T := Self.NEWVALUE; end;
+ procedure TFIELDLOOKUPLIST_R(Self: TFIELD; var T: TLOOKUPLIST);
+ begin T := Self.LOOKUPLIST; end;
+ 
+-{$IFNDEF FPC}
+ procedure TFIELDLOOKUP_W(Self: TFIELD; const T: BOOLEAN);
+ begin Self.LOOKUP := T; end;
+ 
+@@ -3422,7 +3093,6 @@ begin Self.EDITMASK := T; end;
+ procedure TFIELDEDITMASK_R(Self: TFIELD; var T: String);
+ begin T := Self.EDITMASK; end;
+ 
+-{$ENDIF}
+ 
+ procedure TFIELDISNULL_R(Self: TFIELD; var T: BOOLEAN);
+ begin T := Self.ISNULL; end;
+@@ -3513,7 +3183,6 @@ begin Self.ASBOOLEAN := T; end;
+ procedure TFIELDASBOOLEAN_R(Self: TFIELD; var T: BOOLEAN);
+ begin T := Self.ASBOOLEAN; end;
+ 
+-{$IFNDEF FPC}
+ {$IFDEF DELPHI6UP}
+ procedure TFIELDASBCD_W(Self: TFIELD; const T: TBCD);
+ begin Self.ASBCD := T; end;
+@@ -3521,7 +3190,6 @@ begin Self.ASBCD := T; end;
+ procedure TFIELDASBCD_R(Self: TFIELD; var T: TBCD);
+ begin T := Self.ASBCD; end;
+ {$ENDIF}
+-{$ENDIF}
+ procedure RIRegisterTFIELD(Cl: TPSRuntimeClassImporter);
+ Begin
+ with Cl.Add(TFIELD) do
+@@ -3535,7 +3203,6 @@ with Cl.Add(TFIELD) do
+ //  RegisterMethod(@TFIELD.SETDATA, 'SetData');
+   RegisterVirtualMethod(@TFIELD.SETFIELDTYPE, 'SetFieldType');
+ //  RegisterMethod(@TFIELD.VALIDATE, 'Validate');
+-{$IFNDEF FPC}
+ 
+   RegisterPropertyHelper(@TFIELDEDITMASK_R,@TFIELDEDITMASK_W,'EditMask');
+   RegisterPropertyHelper(@TFIELDEDITMASKPTR_R,nil,'EditMaskPtr');
+@@ -3549,7 +3216,6 @@ with Cl.Add(TFIELD) do
+ 
+ {$IFDEF DELPHI6UP}
+   RegisterPropertyHelper(@TFIELDASBCD_R,@TFIELDASBCD_W,'AsBCD');
+-{$ENDIF}
+ {$ENDIF}
+   RegisterPropertyHelper(@TFIELDASBOOLEAN_R,@TFIELDASBOOLEAN_W,'AsBoolean');
+   RegisterPropertyHelper(@TFIELDASCURRENCY_R,@TFIELDASCURRENCY_W,'AsCurrency');
+@@ -3608,119 +3274,6 @@ end;
+ {$ENDIF class_helper_present}
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
+-{$IFDEF DELPHI10UP}{$REGION 'TFieldList'}{$ENDIF}
+-{$IFNDEF FPC}
+-{$IFDEF class_helper_present}
+-type
+-  TFieldList_PSHelper = class helper for TFieldList
+-  public
+-    procedure FIELDS_R(var T: TFIELD; const t1: INTEGER);
+-  end;
+-
+-procedure TFieldList_PSHelper.FIELDS_R(var T: TFIELD; const t1: INTEGER);
+-begin T := Self.FIELDS[t1]; end;
+-
+-procedure RIRegisterTFIELDLIST(Cl: TPSRuntimeClassImporter);
+-Begin
+-with Cl.Add(TFieldList) do
+-  begin
+-  RegisterMethod(@TFieldList.FIELDBYNAME, 'FieldByName');
+-  RegisterMethod(@TFieldList.FIND, 'Find');
+-  RegisterPropertyHelper(@TFieldList.FIELDS_R,nil,'Fields');
+-  end;
+-end;
+-{$ELSE}
+-procedure TFIELDLISTFIELDS_R(Self: TFieldList; var T: TFIELD; const t1: INTEGER);
+-begin T := Self.FIELDS[t1]; end;
+-
+-procedure RIRegisterTFIELDLIST(Cl: TPSRuntimeClassImporter);
+-Begin
+-with Cl.Add(TFIELDLIST) do
+-  begin
+-  RegisterMethod(@TFIELDLIST.FIELDBYNAME, 'FieldByName');
+-  RegisterMethod(@TFIELDLIST.FIND, 'Find');
+-  RegisterPropertyHelper(@TFIELDLISTFIELDS_R,nil,'Fields');
+-  end;
+-end;
+-{$ENDIF class_helper_present}
+-{$ENDIF FPC}
+-{$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+-
+-{$IFDEF DELPHI10UP}{$REGION 'TFieldDefList'}{$ENDIF}
+-{$IFNDEF FPC}
+-{$IFDEF class_helper_present}
+-type
+-  TFieldDefList_PSHelper = class helper for TFieldDefList
+-  public
+-    procedure FIELDDEFS_R(var T: TFIELDDEF; const t1: INTEGER);
+-  end;
+-
+-procedure TFieldDefList_PSHelper.FIELDDEFS_R(var T: TFIELDDEF; const t1: INTEGER);
+-begin T := Self.FIELDDEFS[t1]; end;
+-
+-procedure RIRegisterTFIELDDEFLIST(Cl: TPSRuntimeClassImporter);
+-Begin
+-with Cl.Add(TFieldDefList) do
+-  begin
+-  RegisterMethod(@TFieldDefList.FIELDBYNAME, 'FieldByName');
+-  RegisterMethod(@TFieldDefList.FIND, 'Find');
+-  RegisterPropertyHelper(@TFieldDefList.FIELDDEFS_R,nil,'FieldDefs');
+-  end;
+-end;
+-{$ELSE}
+-procedure TFIELDDEFLISTFIELDDEFS_R(Self: TFIELDDEFLIST; var T: TFIELDDEF; const t1: INTEGER);
+-begin T := Self.FIELDDEFS[t1]; end;
+-
+-procedure RIRegisterTFIELDDEFLIST(Cl: TPSRuntimeClassImporter);
+-Begin
+-with Cl.Add(TFIELDDEFLIST) do
+-  begin
+-  RegisterMethod(@TFIELDDEFLIST.FIELDBYNAME, 'FieldByName');
+-  RegisterMethod(@TFIELDDEFLIST.FIND, 'Find');
+-  RegisterPropertyHelper(@TFIELDDEFLISTFIELDDEFS_R,nil,'FieldDefs');
+-  end;
+-end;
+-{$ENDIF class_helper_present}
+-{$ENDIF FPC}
+-{$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+-
+-{$IFDEF DELPHI10UP}{$REGION 'TFlatList'}{$ENDIF}
+-{$IFNDEF FPC}
+-{$IFDEF class_helper_present}
+-type
+-  TFlatList_PSHelper = class helper for TFlatList
+-  public
+-    procedure DATASET_R(var T: TDATASET);
+-  end;
+-
+-procedure TFlatList_PSHelper.DATASET_R(var T: TDATASET);
+-begin T := Self.DATASET; end;
+-
+-procedure RIRegisterTFLATLIST(Cl: TPSRuntimeClassImporter);
+-Begin
+-  with Cl.Add(TFlatList) do begin
+-    RegisterConstructor(@TFlatList.CREATE, 'Create');
+-    RegisterMethod(@TFlatList.UPDATE, 'Update');
+-    RegisterPropertyHelper(@TFlatList.DATASET_R,nil,'Dataset');
+-  end;
+-end;
+-{$ELSE}
+-procedure TFLATLISTDATASET_R(Self: TFlatList; var T: TDATASET);
+-begin T := Self.DATASET; end;
+-
+-procedure RIRegisterTFLATLIST(Cl: TPSRuntimeClassImporter);
+-Begin
+-with Cl.Add(TFLATLIST) do
+-  begin
+-  RegisterConstructor(@TFLATLIST.CREATE, 'Create');
+-  RegisterMethod(@TFLATLIST.UPDATE, 'Update');
+-  RegisterPropertyHelper(@TFLATLISTDATASET_R,nil,'Dataset');
+-  end;
+-end;
+-{$ENDIF class_helper_present}
+-{$ENDIF FPC}
+-{$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+-
+ {$IFDEF DELPHI10UP}{$REGION 'TIndexDef'}{$ENDIF}
+ 
+ {$IFDEF class_helper_present}
+@@ -3735,15 +3288,10 @@ type
+     procedure FIELDS_R(var T: String);
+     procedure EXPRESSION_W(const T: String);
+     procedure EXPRESSION_R(var T: String);
+-    {$IFNDEF FPC}
+-    procedure GROUPINGLEVEL_W(const T: INTEGER);
+-    procedure GROUPINGLEVEL_R(var T: INTEGER);
+     procedure DESCFIELDS_W(const T: String);
+     procedure DESCFIELDS_R(var T: String);
+     procedure CASEINSFIELDS_W(const T: String);
+     procedure CASEINSFIELDS_R(var T: String);
+-    procedure FIELDEXPRESSION_R(var T: String);
+-    {$ENDIF}
+   end;
+ 
+ procedure TIndexDef_PSHelper.SOURCE_W(const T: String);
+@@ -3765,17 +3313,12 @@ procedure TIndexDef_PSHelper.FIELDS_R(var T: String);
+ begin T := Self.FIELDS; end;
+ 
+ procedure TIndexDef_PSHelper.EXPRESSION_W(const T: String);
+-begin {$IFNDEF FPC}Self.EXPRESSION := T; {$ENDIF}end;
++begin Self.EXPRESSION := T; end;
+ 
+ procedure TIndexDef_PSHelper.EXPRESSION_R(var T: String);
+ begin T := Self.EXPRESSION; end;
+ 
+-{$IFNDEF FPC}
+-procedure TIndexDef_PSHelper.GROUPINGLEVEL_W(const T: INTEGER);
+-begin Self.GROUPINGLEVEL := T; end;
+ 
+-procedure TIndexDef_PSHelper.GROUPINGLEVEL_R(var T: INTEGER);
+-begin T := Self.GROUPINGLEVEL; end;
+ 
+ procedure TIndexDef_PSHelper.DESCFIELDS_W(const T: String);
+ begin Self.DESCFIELDS := T; end;
+@@ -3790,20 +3333,13 @@ procedure TIndexDef_PSHelper.CASEINSFIELDS_R(var T: String);
+ begin T := Self.CASEINSFIELDS; end;
+ 
+ 
+-procedure TIndexDef_PSHelper.FIELDEXPRESSION_R(var T: String);
+-begin T := Self.FIELDEXPRESSION; end;
+-{$ENDIF}
+ 
+ procedure RIRegisterTINDEXDEF(Cl: TPSRuntimeClassImporter);
+ Begin
+   with Cl.Add(TIndexDef) do begin
+     RegisterConstructor(@TIndexDef.CREATE, 'Create');
+-  {$IFNDEF FPC}
+-    RegisterPropertyHelper(@TIndexDef.FIELDEXPRESSION_R,nil,'FieldExpression');
+     RegisterPropertyHelper(@TIndexDef.CASEINSFIELDS_R,@TIndexDef.CASEINSFIELDS_W,'CaseInsFields');
+-    RegisterPropertyHelper(@TIndexDef.GROUPINGLEVEL_R,@TIndexDef.GROUPINGLEVEL_W,'GroupingLevel');
+     RegisterPropertyHelper(@TIndexDef.DESCFIELDS_R,@TIndexDef.DESCFIELDS_W,'DescFields');
+-  {$ENDIF}
+     RegisterPropertyHelper(@TIndexDef.EXPRESSION_R,@TIndexDef.EXPRESSION_W,'Expression');
+     RegisterPropertyHelper(@TIndexDef.FIELDS_R,@TIndexDef.FIELDS_W,'Fields');
+     RegisterPropertyHelper(@TIndexDef.OPTIONS_R,@TIndexDef.OPTIONS_W,'Options');
+@@ -3811,13 +3347,11 @@ Begin
+   end;
+ end;
+ {$ELSE}
+-{$IFNDEF FPC}
+ procedure TINDEXDEFGROUPINGLEVEL_W(Self: TIndexDef; const T: INTEGER);
+ begin Self.GROUPINGLEVEL := T; end;
+ 
+ procedure TINDEXDEFGROUPINGLEVEL_R(Self: TIndexDef; var T: INTEGER);
+ begin T := Self.GROUPINGLEVEL; end;
+-{$ENDIF FPC}
+ procedure TINDEXDEFSOURCE_W(Self: TINDEXDEF; const T: String);
+ begin Self.SOURCE := T; end;
+ 
+@@ -3837,12 +3371,11 @@ procedure TINDEXDEFFIELDS_R(Self: TINDEXDEF; var T: String);
+ begin T := Self.FIELDS; end;
+ 
+ procedure TINDEXDEFEXPRESSION_W(Self: TINDEXDEF; const T: String);
+-begin {$IFNDEF FPC}Self.EXPRESSION := T; {$ENDIF}end;
++begin Self.EXPRESSION := T; end;
+ 
+ procedure TINDEXDEFEXPRESSION_R(Self: TINDEXDEF; var T: String);
+ begin T := Self.EXPRESSION; end;
+ 
+-{$IFNDEF FPC}
+ procedure TINDEXDEFDESCFIELDS_W(Self: TINDEXDEF; const T: String);
+ begin Self.DESCFIELDS := T; end;
+ 
+@@ -3858,20 +3391,17 @@ begin T := Self.CASEINSFIELDS; end;
+ 
+ procedure TINDEXDEFFIELDEXPRESSION_R(Self: TINDEXDEF; var T: String);
+ begin T := Self.FIELDEXPRESSION; end;
+-{$ENDIF}
+ 
+ procedure RIRegisterTINDEXDEF(Cl: TPSRuntimeClassImporter);
+ Begin
+ with Cl.Add(TINDEXDEF) do
+   begin
+   RegisterConstructor(@TINDEXDEF.CREATE, 'Create');
+-{$IFNDEF FPC}
+   RegisterPropertyHelper(@TINDEXDEFFIELDEXPRESSION_R,nil,'FieldExpression');
+   RegisterPropertyHelper(@TINDEXDEFCASEINSFIELDS_R,@TINDEXDEFCASEINSFIELDS_W,'CaseInsFields');
+   RegisterPropertyHelper(@TINDEXDEFGROUPINGLEVEL_R,@TINDEXDEFGROUPINGLEVEL_W,'GroupingLevel');
+   RegisterPropertyHelper(@TINDEXDEFDESCFIELDS_R,@TINDEXDEFDESCFIELDS_W,'DescFields');
+ 
+-{$ENDIF}
+   RegisterPropertyHelper(@TINDEXDEFEXPRESSION_R,@TINDEXDEFEXPRESSION_W,'Expression');
+   RegisterPropertyHelper(@TINDEXDEFFIELDS_R,@TINDEXDEFFIELDS_W,'Fields');
+   RegisterPropertyHelper(@TINDEXDEFOPTIONS_R,@TINDEXDEFOPTIONS_W,'Options');
+@@ -4020,19 +3550,15 @@ end;
+ type
+   TFieldDefs_PSHelper = class helper for TFieldDefs
+   public
+-    {$IFNDEF FPC}
+     procedure PARENTDEF_R(var T: TFIELDDEF);
+-    {$ENDIF}
+     procedure ITEMS_W(const T: TFIELDDEF; const t1: INTEGER);
+     procedure ITEMS_R(var T: TFIELDDEF; const t1: INTEGER);
+     procedure HIDDENFIELDS_W(const T: BOOLEAN);
+     procedure HIDDENFIELDS_R(var T: BOOLEAN);
+   end;
+ 
+-{$IFNDEF FPC}
+ procedure TFieldDefs_PSHelper.PARENTDEF_R(var T: TFIELDDEF);
+ begin T := Self.PARENTDEF; end;
+-{$ENDIF}
+ 
+ procedure TFieldDefs_PSHelper.ITEMS_W(const T: TFIELDDEF; const t1: INTEGER);
+ begin Self.ITEMS[t1] := T; end;
+@@ -4054,21 +3580,17 @@ Begin
+     RegisterMethod(@TFieldDefs.ADDFIELDDEF, 'AddFieldDef');
+     RegisterMethod(@TFieldDefs.FIND, 'Find');
+     RegisterMethod(@TFieldDefs.UPDATE, 'Update');
+-  {$IFNDEF FPC}
+     RegisterMethod(@TFieldDefs.ADD, 'Add');
+     RegisterPropertyHelper(@TFieldDefs.PARENTDEF_R,nil,'ParentDef');
+ 
+-  {$ENDIF}
+     RegisterPropertyHelper(@TFieldDefs.HIDDENFIELDS_R,@TFieldDefs.HIDDENFIELDS_W,'HiddenFields');
+     RegisterPropertyHelper(@TFieldDefs.ITEMS_R,@TFieldDefs.ITEMS_W,'Items');
+   end;
+ end;
+ 
+ {$ELSE}
+-{$IFNDEF FPC}
+ procedure TFIELDDEFSPARENTDEF_R(Self: TFieldDefs; var T: TFIELDDEF);
+ begin T := Self.PARENTDEF; end;
+-{$ENDIF}
+ 
+ procedure TFIELDDEFSITEMS_W(Self: TFIELDDEFS; const T: TFIELDDEF; const t1: INTEGER);
+ begin Self.ITEMS[t1] := T; end;
+@@ -4090,11 +3612,9 @@ with Cl.Add(TFIELDDEFS) do
+   RegisterMethod(@TFIELDDEFS.ADDFIELDDEF, 'AddFieldDef');
+   RegisterMethod(@TFIELDDEFS.FIND, 'Find');
+   RegisterMethod(@TFIELDDEFS.UPDATE, 'Update');
+-{$IFNDEF FPC}
+   RegisterMethod(@TFIELDDEFS.ADD, 'Add');
+   RegisterPropertyHelper(@TFIELDDEFSPARENTDEF_R,nil,'ParentDef');
+ 
+-{$ENDIF}
+   RegisterPropertyHelper(@TFIELDDEFSHIDDENFIELDS_R,@TFIELDDEFSHIDDENFIELDS_W,'HiddenFields');
+   RegisterPropertyHelper(@TFIELDDEFSITEMS_R,@TFIELDDEFSITEMS_W,'Items');
+   end;
+@@ -4114,22 +3634,16 @@ type
+     procedure PRECISION_R(var T: INTEGER);
+     procedure DATATYPE_W(const T: TFIELDTYPE);
+     procedure DATATYPE_R(var T: TFIELDTYPE);
+-    {$IFNDEF FPC}
+     procedure CHILDDEFS_W(const T: TFIELDDEFS);
+     procedure CHILDDEFS_R(var T: TFIELDDEFS);
+     procedure REQUIRED_W(const T: BOOLEAN);
+     procedure PARENTDEF_R(var T: TFIELDDEF);
+-    {$ENDIF}
+     procedure ATTRIBUTES_W(const T: TFIELDATTRIBUTES);
+     procedure ATTRIBUTES_R(var T: TFIELDATTRIBUTES);
+     procedure REQUIRED_R(var T: BOOLEAN);
+     procedure INTERNALCALCFIELD_W(const T: BOOLEAN);
+     procedure INTERNALCALCFIELD_R(var T: BOOLEAN);
+-    procedure FIELDNO_R(var T: INTEGER);
+     procedure FIELDCLASS_R(var T: TFIELDCLASS);
+-    {$IFNDEF FPC}
+-    procedure FIELDNO_W(const T: INTEGER);
+-    {$ENDIF}
+   end;
+ 
+ procedure TFieldDef_PSHelper.SIZE_W(const T: INTEGER);
+@@ -4150,7 +3664,6 @@ begin Self.DATATYPE := T; end;
+ procedure TFieldDef_PSHelper.DATATYPE_R(var T: TFIELDTYPE);
+ begin T := Self.DATATYPE; end;
+ 
+-{$IFNDEF FPC}
+ procedure TFieldDef_PSHelper.CHILDDEFS_W(const T: TFIELDDEFS);
+ begin Self.CHILDDEFS := T; end;
+ 
+@@ -4163,7 +3676,6 @@ begin Self.REQUIRED := T;end;
+ procedure TFieldDef_PSHelper.PARENTDEF_R(var T: TFIELDDEF);
+ begin T := Self.PARENTDEF; end;
+ 
+-{$ENDIF}
+ 
+ procedure TFieldDef_PSHelper.ATTRIBUTES_W(const T: TFIELDATTRIBUTES);
+ begin Self.ATTRIBUTES := T; end;
+@@ -4180,16 +3692,10 @@ begin Self.INTERNALCALCFIELD := T; end;
+ procedure TFieldDef_PSHelper.INTERNALCALCFIELD_R(var T: BOOLEAN);
+ begin T := Self.INTERNALCALCFIELD; end;
+ 
+-procedure TFieldDef_PSHelper.FIELDNO_R(var T: INTEGER);
+-begin T := Self.FIELDNO; end;
+ 
+ procedure TFieldDef_PSHelper.FIELDCLASS_R(var T: TFIELDCLASS);
+ begin T := Self.FIELDCLASS; end;
+ 
+-{$IFNDEF FPC}
+-procedure TFieldDef_PSHelper.FIELDNO_W(const T: INTEGER);
+-begin Self.FIELDNO := T; end;
+-{$ENDIF}
+ 
+ 
+ procedure RIRegisterTFIELDDEF(Cl: TPSRuntimeClassImporter);
+@@ -4197,17 +3703,12 @@ Begin
+ with Cl.Add(TFieldDef) do
+   begin
+ //  RegisterConstructor(@TFieldDef..CREATE, 'Create');
+-{$IFNDEF FPC}
+   RegisterMethod(@TFieldDef.ADDCHILD, 'AddChild');
+   RegisterMethod(@TFieldDef.HASCHILDDEFS, 'HasChildDefs');
+-{$ENDIF}
+   RegisterMethod(@TFieldDef.CREATEFIELD, 'CreateField');
+-{$IFNDEF FPC}
+-  RegisterPropertyHelper(@TFieldDef.FIELDNO_R,@TFieldDef.FIELDNO_W,'FieldNo');
+   RegisterPropertyHelper(@TFieldDef.PARENTDEF_R,nil,'ParentDef');
+   RegisterPropertyHelper(@TFieldDef.CHILDDEFS_R,@TFieldDef.CHILDDEFS_W,'ChildDefs');
+   RegisterPropertyHelper(@TFieldDef.REQUIRED_R,@TFieldDef.REQUIRED_W,'Required');
+-{$ENDIF}
+   RegisterPropertyHelper(@TFieldDef.FIELDCLASS_R,nil,'FieldClass');
+   RegisterPropertyHelper(@TFieldDef.INTERNALCALCFIELD_R,@TFieldDef.INTERNALCALCFIELD_W,'InternalCalcField');
+   RegisterPropertyHelper(@TFieldDef.ATTRIBUTES_R,@TFieldDef.ATTRIBUTES_W,'Attributes');
+@@ -4236,7 +3737,6 @@ begin Self.DATATYPE := T; end;
+ procedure TFIELDDEFDATATYPE_R(Self: TFIELDDEF; var T: TFIELDTYPE);
+ begin T := Self.DATATYPE; end;
+ 
+-{$IFNDEF FPC}
+ procedure TFIELDDEFCHILDDEFS_W(Self: TFIELDDEF; const T: TFIELDDEFS);
+ begin Self.CHILDDEFS := T; end;
+ 
+@@ -4249,7 +3749,6 @@ begin Self.REQUIRED := T;end;
+ procedure TFIELDDEFPARENTDEF_R(Self: TFIELDDEF; var T: TFIELDDEF);
+ begin T := Self.PARENTDEF; end;
+ 
+-{$ENDIF}
+ 
+ procedure TFIELDDEFATTRIBUTES_W(Self: TFIELDDEF; const T: TFIELDATTRIBUTES);
+ begin Self.ATTRIBUTES := T; end;
+@@ -4272,29 +3771,23 @@ begin T := Self.FIELDNO; end;
+ procedure TFIELDDEFFIELDCLASS_R(Self: TFIELDDEF; var T: TFIELDCLASS);
+ begin T := Self.FIELDCLASS; end;
+ 
+-{$IFNDEF FPC}
+ procedure TFIELDDEFFIELDNO_W(Self: TFIELDDEF; const T: INTEGER);
+ begin Self.FIELDNO := T; end;
+-{$ENDIF}
+ 
+ procedure RIRegisterTFIELDDEF(Cl: TPSRuntimeClassImporter);
+ Begin
+ with Cl.Add(TFIELDDEF) do
+   begin
+ //  RegisterConstructor(@TFIELDDEF.CREATE, 'Create');
+-{$IFNDEF FPC}
+   RegisterMethod(@TFIELDDEF.ADDCHILD, 'AddChild');
+   RegisterMethod(@TFIELDDEF.HASCHILDDEFS, 'HasChildDefs');
+ 
+-{$ENDIF}
+   RegisterMethod(@TFIELDDEF.CREATEFIELD, 'CreateField');
+-{$IFNDEF FPC}
+   RegisterPropertyHelper(@TFIELDDEFFIELDNO_R,@TFIELDDEFFIELDNO_W,'FieldNo');
+   RegisterPropertyHelper(@TFIELDDEFPARENTDEF_R,nil,'ParentDef');
+   RegisterPropertyHelper(@TFIELDDEFCHILDDEFS_R,@TFIELDDEFCHILDDEFS_W,'ChildDefs');
+   RegisterPropertyHelper(@TFIELDDEFREQUIRED_R,@TFIELDDEFREQUIRED_W,'Required');
+ 
+-{$ENDIF}
+   RegisterPropertyHelper(@TFIELDDEFFIELDCLASS_R,nil,'FieldClass');
+   RegisterPropertyHelper(@TFIELDDEFINTERNALCALCFIELD_R,@TFIELDDEFINTERNALCALCFIELD_W,'InternalCalcField');
+   RegisterPropertyHelper(@TFIELDDEFATTRIBUTES_R,@TFIELDDEFATTRIBUTES_W,'Attributes');
+@@ -4308,7 +3801,6 @@ end;
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TDefCollection'}{$ENDIF}
+-{$IFNDEF FPC}
+ {$IFDEF class_helper_present}
+ type
+   TDefCollection_PSHelper = class helper for TDefCollection
+@@ -4361,11 +3853,9 @@ with Cl.Add(TDEFCOLLECTION) do
+   end;
+ end;
+ {$ENDIF class_helper_present}
+-{$ENDIF FPC}
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TNamedItem'}{$ENDIF}
+-{$IFNDEF FPC}
+ {$IFDEF class_helper_present}
+ type
+   TNamedItem_PSHelper = class helper for TNamedItem
+@@ -4401,51 +3891,24 @@ with Cl.Add(TNAMEDITEM) do
+   end;
+ end;
+ {$ENDIF class_helper_present}
+-{$ENDIF FPC}
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TGuidField'}{$ENDIF}
+-{$IFNDEF FPC}
+ procedure RIRegisterTGUIDFIELD(Cl: TPSRuntimeClassImporter);
+ Begin
+ with Cl.Add(TGuidField) do
+   begin
+   end;
+ end;
+-{$ENDIF}
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TVariantField'}{$ENDIF}
+-{$IFNDEF FPC}
+ procedure RIRegisterTVARIANTFIELD(Cl: TPSRuntimeClassImporter);
+ Begin
+ with Cl.Add(TVariantField) do
+   begin
+   end;
+ end;
+-{$ENDIF}
+-{$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+-
+-{$IFDEF DELPHI10UP}{$REGION 'TArrayField'}{$ENDIF}
+-{$IFNDEF FPC}
+-procedure RIRegisterTARRAYFIELD(Cl: TPSRuntimeClassImporter);
+-Begin
+-with Cl.Add(TArrayField) do
+-  begin
+-  end;
+-end;
+-{$ENDIF}
+-{$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+-
+-{$IFDEF DELPHI10UP}{$REGION 'TADTField'}{$ENDIF}
+-{$IFNDEF FPC}
+-procedure RIRegisterTADTFIELD(Cl: TPSRuntimeClassImporter);
+-Begin
+-with Cl.Add(TADTField) do
+-  begin
+-  end;
+-end;
+-{$ENDIF}
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TGraphicField'}{$ENDIF}
+@@ -4591,31 +4054,19 @@ Begin
+   RIRegisterTBINARYFIELD(Cl);
+   RIRegisterTBYTESFIELD(Cl);
+   RIRegisterTVARBYTESFIELD(Cl);
+-  {$IFNDEF FPC}
+   RIRegisterTNAMEDITEM(Cl);
+   RIRegisterTDEFCOLLECTION(Cl);
+   RIRegisterTWIDESTRINGFIELD(Cl);
+-  RIRegisterTFLATLIST(Cl);
+-  RIRegisterTFIELDDEFLIST(Cl);
+-  RIRegisterTFIELDLIST(Cl);
+   RIRegisterTBCDFIELD(Cl);
+   {$IFDEF DELPHI6UP}
+   RIRegisterTFMTBCDFIELD(Cl);
+   {$ENDIF}
+-  {$ENDIF}
+ 
+   RIRegisterTBLOBFIELD(Cl);
+   RIRegisterTMEMOFIELD(Cl);
+   RIRegisterTGRAPHICFIELD(Cl);
+-  {$IFNDEF FPC}
+-  RIRegisterTOBJECTFIELD(Cl);
+-  RIRegisterTADTFIELD(Cl);
+-  RIRegisterTARRAYFIELD(Cl);
+-  RIRegisterTDATASETFIELD(Cl);
+-  RIRegisterTREFERENCEFIELD(Cl);
+   RIRegisterTVARIANTFIELD(Cl);
+   RIRegisterTGUIDFIELD(Cl);
+-  {$ENDIF}
+   RIRegisterTPARAM(Cl);
+   RIRegisterTPARAMS(Cl);
+   RIRegisterTDATASET(Cl);
+diff --git a/src/uPSR_buttons.pas b/src/uPSR_buttons.pas
+index a2970be..e5847a9 100644
+--- a/src/uPSR_buttons.pas
++++ b/src/uPSR_buttons.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ 
+ unit uPSR_buttons;
+ {$I PascalScript.inc}
+@@ -13,7 +14,7 @@ procedure RIRegister_Buttons(Cl: TPSRuntimeClassImporter);
+ 
+ implementation
+ uses
+-  Classes{$IFDEF CLX}, QControls, QButtons{$ELSE}, Controls, Buttons{$ENDIF};
++  Classes{$IFDEF CLX}, QControls, QButtons{$ELSE}, Vcl.Controls, Vcl.Buttons{$ENDIF};
+ 
+ procedure RIRegisterTSPEEDBUTTON(Cl: TPSRuntimeClassImporter);
+ begin
+diff --git a/src/uPSR_classes.pas b/src/uPSR_classes.pas
+index 36459b3..2f381be 100644
+--- a/src/uPSR_classes.pas
++++ b/src/uPSR_classes.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ 
+ unit uPSR_classes;
+ 
+@@ -453,9 +454,9 @@ procedure RIRegisterTSTRINGLIST(Cl: TPSRuntimeClassImporter);
+ begin
+   with Cl.Add(TSTRINGLIST) do
+   begin
+-{$IFDEF DELPHI2005UP}
++{$IF defined(DELPHI2005UP) or defined(FPC)}
+     RegisterConstructor(@TStringList.CREATE, 'Create');
+-{$ENDIF}
++{$IFEND}
+     RegisterVirtualMethod(@TStringList.FIND, 'Find');
+     RegisterVirtualMethod(@TStringList.SORT, 'Sort');
+     RegisterPropertyHelper(@TStringList.CASESENSITIVE_R, @TStringList.CASESENSITIVE_W, 'CaseSensitive');
+@@ -751,11 +752,26 @@ begin
+ end;
+ {$ENDIF}
+ 
++{$IFDEF FPC}
++{ Changed for Arti Studio on 2026-12-24: the address of TStringStream.Create is that of the constructor
++  with TBytes in Free Pascal 3.2.4. }
++type
++  TStringStreamOfText = class(TStringStream)
++  public
++    constructor CreateText(const AString: string);
++  end;
++
++constructor TStringStreamOfText.CreateText(const AString: string);
++begin
++  inherited Create(AString);
++end;
++{$ENDIF}
++
+ procedure RIRegisterTSTRINGSTREAM(Cl: TPSRuntimeClassImporter);
+ begin
+   with Cl.Add(TSTRINGSTREAM) do
+   begin
+-    RegisterConstructor({$IFDEF STRINGSTREAMFIX}@TStringStream.CreateString{$ELSE}@TSTRINGSTREAM.CREATE{$ENDIF}, 'Create');
++    RegisterConstructor({$IFDEF FPC}@TStringStreamOfText.CreateText{$ELSE}{$IFDEF STRINGSTREAMFIX}@TStringStream.CreateString{$ELSE}@TSTRINGSTREAM.CREATE{$ENDIF}{$ENDIF}, 'Create');
+   end;
+ end;
+ 
+diff --git a/src/uPSR_controls.pas b/src/uPSR_controls.pas
+index a1b808e..83d7c54 100644
+--- a/src/uPSR_controls.pas
++++ b/src/uPSR_controls.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ 
+ unit uPSR_controls;
+ 
+@@ -10,7 +11,6 @@ procedure RIRegisterTControl(Cl: TPSRuntimeClassImporter);
+ procedure RIRegisterTWinControl(Cl: TPSRuntimeClassImporter);
+ procedure RIRegisterTGraphicControl(cl: TPSRuntimeClassImporter);
+ procedure RIRegisterTCustomControl(cl: TPSRuntimeClassImporter);
+-procedure RIRegister_TDragObject(CL: TPSRuntimeClassImporter);
+ {$IFDEF DELPHI4UP}
+ procedure RIRegisterTSizeConstraints(cl: TPSRuntimeClassImporter);
+ {$ENDIF}
+@@ -23,7 +23,7 @@ uses
+   Classes{$IFDEF CLX}, QControls, QGraphics{$ELSE}, Controls, Graphics, Windows{$ENDIF};
+ {$ELSE}
+ uses
+-  Classes, Controls, Graphics;
++  Classes, Vcl.Controls, Vcl.Graphics;
+ {$ENDIF}
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TControl'}{$ENDIF}
+@@ -118,7 +118,6 @@ begin
+     RegisterPropertyHelper(@TControl.ParentR, @TControl.ParentW, 'Parent');
+ 
+     {$IFNDEF PS_MINIVCL}
+-    RegisterMethod(@TControl.Dragging, 'Dragging');
+     RegisterMethod(@TControl.HasParent, 'HasParent');
+     RegisterMethod(@TCONTROL.CLIENTTOSCREEN, 'ClientToScreen');
+    {$IFNDEF FPC}
+@@ -126,10 +125,6 @@ begin
+     RegisterMethod(@TCONTROL.ENDDRAG, 'EndDrag');
+    {$ENDIF}
+     {$IFNDEF CLX}
+-    RegisterMethod(@TCONTROL.GETTEXTBUF, 'GetTextBuf');
+-    RegisterMethod(@TCONTROL.GETTEXTLEN, 'GetTextLen');
+-    RegisterMethod(@TCONTROL.PERFORM, 'Perform');
+-    RegisterMethod(@TCONTROL.SETTEXTBUF, 'SetTextBuf');
+     {$ENDIF}
+     RegisterMethod(@TCONTROL.SCREENTOCLIENT, 'ScreenToClient');
+     {$ENDIF}
+@@ -227,22 +222,17 @@ type
+   TWinControl_PSHelper = class helper for TWinControl
+   public
+     {$IFNDEF CLX}
+-    procedure HandleR(var T: HWND);
+     {$ENDIF}
+-    procedure ShowingR(var T: Boolean);
+     procedure TabOrderR(var T: Longint);
+     procedure TabOrderW(T: Longint);
+     procedure TabStopR(var T: Boolean);
+     procedure TabStopW(T: Boolean);
+-    procedure BRUSH_R(var T: TBRUSH);
+     procedure CONTROLS_R(var T: TCONTROL; t1: INTEGER);
+     procedure CONTROLCOUNT_R(var T: INTEGER);
+   end;
+ 
+ {$IFNDEF CLX}
+-procedure TWinControl_PSHelper.HandleR(var T: HWND); begin T := Self.Handle; end;
+ {$ENDIF}
+-procedure TWinControl_PSHelper.ShowingR(var T: Boolean); begin T := Self.Showing; end;
+ 
+ 
+ procedure TWinControl_PSHelper.TabOrderR(var T: Longint); begin T := Self.TabOrder; end;
+@@ -250,7 +240,6 @@ procedure TWinControl_PSHelper.TabOrderW(T: Longint); begin Self.TabOrder:= T; e
+ 
+ procedure TWinControl_PSHelper.TabStopR(var T: Boolean); begin T := Self.TabStop; end;
+ procedure TWinControl_PSHelper.TabStopW(T: Boolean); begin Self.TabStop:= T; end;
+-procedure TWinControl_PSHelper.BRUSH_R(var T: TBRUSH); begin T := Self.BRUSH; end;
+ procedure TWinControl_PSHelper.CONTROLS_R(var T: TCONTROL; t1: INTEGER); begin t := Self.CONTROLS[t1]; end;
+ procedure TWinControl_PSHelper.CONTROLCOUNT_R(var T: INTEGER); begin t := Self.CONTROLCOUNT; end;
+ 
+@@ -259,9 +248,7 @@ begin
+   with Cl.Add(TWinControl) do
+   begin
+     {$IFNDEF CLX}
+-    RegisterPropertyHelper(@TWinControl.HandleR, nil, 'Handle');
+     {$ENDIF}
+-    RegisterPropertyHelper(@TWinControl.ShowingR, nil, 'Showing');
+     RegisterPropertyHelper(@TWinControl.TabOrderR, @TWinControl.TabOrderW, 'TabOrder');
+     RegisterPropertyHelper(@TWinControl.TabStopR, @TWinControl.TabStopW, 'TabStop');
+     RegisterMethod(@TWinControl.CANFOCUS, 'CanFocus');
+@@ -272,7 +259,6 @@ begin
+     RegisterMethod(@TWinControl.HandleAllocated, 'HandleAllocated');
+     RegisterMethod(@TWinControl.HandleNeeded, 'HandleNeeded');
+     RegisterMethod(@TWinControl.EnableAlign, 'EnableAlign');
+-		RegisterMethod(@TWinControl.RemoveControl, 'RemoveControl');
+ 		{$IFNDEF FPC}
+ 		RegisterMethod(@TWinControl.InsertControl, 'InsertControl');
+ 		RegisterMethod(@TWinControl.ScaleBy, 'ScaleBy');
+@@ -285,8 +271,6 @@ begin
+ 		RegisterVirtualMethod(@TWinControl.SetFocus, 'SetFocus');
+ 		RegisterMethod(@TWinControl.CONTAINSCONTROL, 'ContainsControl');
+ 		RegisterMethod(@TWinControl.DISABLEALIGN, 'DisableAlign');
+-		RegisterMethod(@TWinControl.UPDATECONTROLSTATE, 'UpdateControlState');
+-    RegisterPropertyHelper(@TWinControl.BRUSH_R, nil, 'Brush');
+     {$ENDIF}
+   end;
+ end;
+@@ -325,7 +309,6 @@ begin
+     RegisterMethod(@TWinControl.HandleAllocated, 'HandleAllocated');
+     RegisterMethod(@TWinControl.HandleNeeded, 'HandleNeeded');
+     RegisterMethod(@TWinControl.EnableAlign, 'EnableAlign');
+-		RegisterMethod(@TWinControl.RemoveControl, 'RemoveControl');
+ 		{$IFNDEF FPC}
+ 		RegisterMethod(@TWinControl.InsertControl, 'InsertControl');
+ 		RegisterMethod(@TWinControl.ScaleBy, 'ScaleBy');
+@@ -361,163 +344,6 @@ begin
+ end;
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
+-{$IFDEF DELPHI10UP}{$REGION 'TDragObject'}{$ENDIF}
+-{$IFDEF class_helper_present}
+-{$IFDEF DELPHI4UP}
+-type
+-  TDragObject_PSHelper = class helper for TDragObject
+-  public
+-    procedure MouseDeltaY_R(var T: Double);
+-    procedure MouseDeltaX_R(var T: Double);
+-    procedure DragTargetPos_W(const T: TPoint);
+-    procedure DragTargetPos_R(var T: TPoint);
+-    procedure DragPos_W(const T: TPoint);
+-    procedure DragPos_R(var T: TPoint);
+-    procedure DragHandle_W(const T: HWND);
+-    procedure DragHandle_R(var T: HWND);
+-    procedure Cancelling_W(const T: Boolean);
+-    procedure Cancelling_R(var T: Boolean);
+-  end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObject_PSHelper.MouseDeltaY_R(var T: Double);
+-begin T := Self.MouseDeltaY; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObject_PSHelper.MouseDeltaX_R(var T: Double);
+-begin T := Self.MouseDeltaX; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObject_PSHelper.DragTargetPos_W(const T: TPoint);
+-begin Self.DragTargetPos := T; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObject_PSHelper.DragTargetPos_R(var T: TPoint);
+-begin T := Self.DragTargetPos; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObject_PSHelper.DragPos_W(const T: TPoint);
+-begin Self.DragPos := T; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObject_PSHelper.DragPos_R(var T: TPoint);
+-begin T := Self.DragPos; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObject_PSHelper.DragHandle_W(const T: HWND);
+-begin Self.DragHandle := T; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObject_PSHelper.DragHandle_R(var T: HWND);
+-begin T := Self.DragHandle; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObject_PSHelper.Cancelling_W(const T: Boolean);
+-begin Self.Cancelling := T; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObject_PSHelper.Cancelling_R(var T: Boolean);
+-begin T := Self.Cancelling; end;
+-{$ENDIF}
+-(*----------------------------------------------------------------------------*)
+-procedure RIRegister_TDragObject(CL: TPSRuntimeClassImporter);
+-begin
+-  with CL.Add(TDragObject) do
+-  begin
+-{$IFNDEF PS_MINIVCL}
+-{$IFDEF DELPHI4UP}
+-    RegisterVirtualMethod(@TDragObject.Assign, 'Assign');
+-{$ENDIF}
+-{$IFNDEF FPC}
+-    RegisterVirtualMethod(@TDragObject.GetName, 'GetName');
+-    RegisterVirtualMethod(@TDragObject.Instance, 'Instance');
+-{$ENDIF}
+-    RegisterVirtualMethod(@TDragObject.HideDragImage, 'HideDragImage');
+-    RegisterVirtualMethod(@TDragObject.ShowDragImage, 'ShowDragImage');
+-{$IFDEF DELPHI4UP}
+-    RegisterPropertyHelper(@TDragObject.Cancelling_R,@TDragObject.Cancelling_W,'Cancelling');
+-    RegisterPropertyHelper(@TDragObject.DragHandle_R,@TDragObject.DragHandle_W,'DragHandle');
+-    RegisterPropertyHelper(@TDragObject.DragPos_R,@TDragObject.DragPos_W,'DragPos');
+-    RegisterPropertyHelper(@TDragObject.DragTargetPos_R,@TDragObject.DragTargetPos_W,'DragTargetPos');
+-    RegisterPropertyHelper(@TDragObject.MouseDeltaX_R,nil,'MouseDeltaX');
+-    RegisterPropertyHelper(@TDragObject.MouseDeltaY_R,nil,'MouseDeltaY');
+-{$ENDIF}
+-{$ENDIF}
+-  end;
+-end;
+-
+-{$ELSE}
+-{$IFDEF DELPHI4UP}
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObjectMouseDeltaY_R(Self: TDragObject; var T: Double);
+-begin T := Self.MouseDeltaY; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObjectMouseDeltaX_R(Self: TDragObject; var T: Double);
+-begin T := Self.MouseDeltaX; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObjectDragTargetPos_W(Self: TDragObject; const T: TPoint);
+-begin Self.DragTargetPos := T; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObjectDragTargetPos_R(Self: TDragObject; var T: TPoint);
+-begin T := Self.DragTargetPos; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObjectDragPos_W(Self: TDragObject; const T: TPoint);
+-begin Self.DragPos := T; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObjectDragPos_R(Self: TDragObject; var T: TPoint);
+-begin T := Self.DragPos; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObjectDragHandle_W(Self: TDragObject; const T: HWND);
+-begin Self.DragHandle := T; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObjectDragHandle_R(Self: TDragObject; var T: HWND);
+-begin T := Self.DragHandle; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObjectCancelling_W(Self: TDragObject; const T: Boolean);
+-begin Self.Cancelling := T; end;
+-
+-(*----------------------------------------------------------------------------*)
+-procedure TDragObjectCancelling_R(Self: TDragObject; var T: Boolean);
+-begin T := Self.Cancelling; end;
+-{$ENDIF}
+-(*----------------------------------------------------------------------------*)
+-procedure RIRegister_TDragObject(CL: TPSRuntimeClassImporter);
+-begin
+-  with CL.Add(TDragObject) do
+-  begin
+-{$IFNDEF PS_MINIVCL}
+-{$IFDEF DELPHI4UP}
+-    RegisterVirtualMethod(@TDragObject.Assign, 'Assign');
+-{$ENDIF}
+-{$IFNDEF FPC}
+-    RegisterVirtualMethod(@TDragObject.GetName, 'GetName');
+-    RegisterVirtualMethod(@TDragObject.Instance, 'Instance');
+-{$ENDIF}
+-    RegisterVirtualMethod(@TDragObject.HideDragImage, 'HideDragImage');
+-    RegisterVirtualMethod(@TDragObject.ShowDragImage, 'ShowDragImage');
+-{$IFDEF DELPHI4UP}
+-    RegisterPropertyHelper(@TDragObjectCancelling_R,@TDragObjectCancelling_W,'Cancelling');
+-    RegisterPropertyHelper(@TDragObjectDragHandle_R,@TDragObjectDragHandle_W,'DragHandle');
+-    RegisterPropertyHelper(@TDragObjectDragPos_R,@TDragObjectDragPos_W,'DragPos');
+-    RegisterPropertyHelper(@TDragObjectDragTargetPos_R,@TDragObjectDragTargetPos_W,'DragTargetPos');
+-    RegisterPropertyHelper(@TDragObjectMouseDeltaX_R,nil,'MouseDeltaX');
+-    RegisterPropertyHelper(@TDragObjectMouseDeltaY_R,nil,'MouseDeltaY');
+-{$ENDIF}
+-{$ENDIF}
+-  end;
+-end;
+-
+-{$ENDIF}
+-{$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+-
+ {$IFDEF DELPHI4UP}
+ {$IFDEF DELPHI10UP}{$REGION 'TSizeConstraints'}{$ENDIF}
+ procedure RIRegisterTSizeConstraints(cl: TPSRuntimeClassImporter);
+@@ -534,7 +360,6 @@ begin
+   RIRegisterTWinControl(Cl);
+   RIRegisterTGraphicControl(cl);
+   RIRegisterTCustomControl(cl);
+-  RIRegister_TDragObject(cl);
+   {$IFDEF DELPHI4UP}
+   RIRegisterTSizeConstraints(cl);
+   {$ENDIF}
+diff --git a/src/uPSR_dll.pas b/src/uPSR_dll.pas
+index 04eec99..9f8a292 100644
+--- a/src/uPSR_dll.pas
++++ b/src/uPSR_dll.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ unit uPSR_dll;
+ 
+ {$I PascalScript.inc}
+@@ -37,11 +38,13 @@ p^.ExportDecl:
+ }
+ 
+ type
++  { Changed for Arti Studio on 2026-12-24: on 64-bit Unix THandle has 32 bits, and cuts off the handle. }
++  TDllHandle = {$IFDEF UNIX}TLibHandle{$ELSE}THandle{$ENDIF};
+   PLoadedDll = ^TLoadedDll;
+   TLoadedDll = record
+     dllnamehash: Longint;
+     dllname: tbtstring;
+-    dllhandle: THandle;
++    dllhandle: TDllHandle;
+   end;
+   TMyExec = class(TPSExec);
+   PInteger = ^Integer;
+@@ -89,7 +92,7 @@ var
+   s, s2, s3: tbtstring;
+   h, i: Longint;
+   ph: PLoadedDll;
+-  dllhandle: THandle;
++  dllhandle: TDllHandle;
+   loadwithalteredsearchpath: Boolean;
+   {$IFNDEF UNIX}
+   Filename: String;
+diff --git a/src/uPSR_extctrls.pas b/src/uPSR_extctrls.pas
+index 4b7e517..42617ad 100644
+--- a/src/uPSR_extctrls.pas
++++ b/src/uPSR_extctrls.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ 
+ unit uPSR_extctrls;
+ 
+@@ -17,8 +18,6 @@ procedure RIRegisterTTIMER(Cl: TPSRuntimeClassImporter);
+ procedure RIRegisterTCUSTOMPANEL(Cl: TPSRuntimeClassImporter);
+ procedure RIRegisterTPANEL(Cl: TPSRuntimeClassImporter);
+ {$IFNDEF CLX}
+-procedure RIRegisterTPAGE(Cl: TPSRuntimeClassImporter);
+-procedure RIRegisterTNOTEBOOK(Cl: TPSRuntimeClassImporter);
+ {$IFNDEF FPC}procedure RIRegisterTHEADER(Cl: TPSRuntimeClassImporter);{$ENDIF}
+ {$ENDIF}
+ procedure RIRegisterTCUSTOMRADIOGROUP(Cl: TPSRuntimeClassImporter);
+@@ -34,7 +33,7 @@ uses
+   {$IFDEF CLX}
+   QExtCtrls, QGraphics;
+   {$ELSE}
+-  ExtCtrls, Graphics;
++  Vcl.ExtCtrls, Vcl.Graphics;
+   {$ENDIF}
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TShape'}{$ENDIF}
+@@ -140,20 +139,6 @@ end;
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
+ {$IFNDEF CLX}
+-{$IFDEF DELPHI10UP}{$REGION 'TPage'}{$ENDIF}
+-procedure RIRegisterTPAGE(Cl: TPSRuntimeClassImporter);
+-begin
+-  Cl.Add(TPage);
+-end;
+-{$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+-
+-{$IFDEF DELPHI10UP}{$REGION 'TNotebook'}{$ENDIF}
+-procedure RIRegisterTNOTEBOOK(Cl: TPSRuntimeClassImporter);
+-begin
+-  Cl.Add(TNotebook);
+-end;
+-{$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+-
+ {$IFDEF DELPHI10UP}{$REGION 'THeader'}{$ENDIF}
+ {$IFNDEF FPC}
+ {$IFDEF class_helper_present}
+@@ -255,8 +240,6 @@ begin
+   {$ENDIF}
+   {$IFNDEF PS_MINIVCL}
+   {$IFNDEF CLX}
+-  RIRegisterTPAGE(Cl);
+-	RIRegisterTNOTEBOOK(Cl);
+   {$IFNDEF FPC}
+ 	RIRegisterTHEADER(Cl);
+   {$ENDIF}{FPC}
+diff --git a/src/uPSR_forms.pas b/src/uPSR_forms.pas
+index 2a36c2a..4345750 100644
+--- a/src/uPSR_forms.pas
++++ b/src/uPSR_forms.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ 
+ unit uPSR_forms;
+ 
+@@ -7,7 +8,7 @@ uses
+   uPSRuntime, uPSUtils;
+ 
+ procedure RIRegisterTCONTROLSCROLLBAR(Cl: TPSRuntimeClassImporter);
+-{$IFNDEF FPC} procedure RIRegisterTSCROLLINGWINCONTROL(Cl: TPSRuntimeClassImporter);{$ENDIF}
++procedure RIRegisterTSCROLLINGWINCONTROL(Cl: TPSRuntimeClassImporter);
+ procedure RIRegisterTSCROLLBOX(Cl: TPSRuntimeClassImporter);
+ procedure RIRegisterTFORM(Cl: TPSRuntimeClassImporter);
+ procedure RIRegisterTAPPLICATION(Cl: TPSRuntimeClassImporter);
+@@ -16,7 +17,7 @@ procedure RIRegister_Forms(Cl: TPSRuntimeClassImporter);
+ 
+ implementation
+ uses
+-  sysutils, classes, {$IFDEF CLX}QControls, QForms, QGraphics{$ELSE}Windows, Controls, Forms, Graphics{$ENDIF};
++  sysutils, classes, {$IFDEF CLX}QControls, QForms, QGraphics{$ELSE}Vcl.Controls, Vcl.StdCtrls, Vcl.Forms, Vcl.Graphics{$ENDIF};
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TControlScrollBar'}{$ENDIF}
+ {$IFDEF class_helper_present}
+@@ -24,18 +25,15 @@ type
+   TControlScrollBar_PSHelper = class helper for TControlScrollBar
+   public
+     procedure KIND_R(var T: TSCROLLBARKIND);
+-    procedure SCROLLPOS_R(var T: INTEGER);
+   end;
+ 
+ procedure  TControlScrollBar_PSHelper.KIND_R(var T: TSCROLLBARKIND); begin T := Self.KIND; end;
+-procedure  TControlScrollBar_PSHelper.SCROLLPOS_R(var T: INTEGER); begin t := Self.SCROLLPOS; end;
+ 
+ procedure RIRegisterTCONTROLSCROLLBAR(Cl: TPSRuntimeClassImporter);
+ begin
+   with Cl.Add(TControlScrollBar) do
+   begin
+     RegisterPropertyHelper(@TControlScrollBar.KIND_R, nil, 'Kind');
+-    RegisterPropertyHelper(@TControlScrollBar.SCROLLPOS_R, nil, 'ScrollPos');
+   end;
+ end;
+ 
+@@ -56,15 +54,29 @@ end;
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TScrollingWinControl'}{$ENDIF}
+-{$IFNDEF FPC}
++type
++  TScrollingWinControl_PSHelper = class helper for TScrollingWinControl
++  public
++    procedure HORZSCROLLBAR_R(var T: TControlScrollBar);
++    procedure HORZSCROLLBAR_W(T: TControlScrollBar);
++    procedure VERTSCROLLBAR_R(var T: TControlScrollBar);
++    procedure VERTSCROLLBAR_W(T: TControlScrollBar);
++  end;
++
++procedure TScrollingWinControl_PSHelper.HORZSCROLLBAR_R(var T: TControlScrollBar); begin T := Self.HorzScrollBar; end;
++procedure TScrollingWinControl_PSHelper.HORZSCROLLBAR_W(T: TControlScrollBar); begin Self.HorzScrollBar := T; end;
++procedure TScrollingWinControl_PSHelper.VERTSCROLLBAR_R(var T: TControlScrollBar); begin T := Self.VertScrollBar; end;
++procedure TScrollingWinControl_PSHelper.VERTSCROLLBAR_W(T: TControlScrollBar); begin Self.VertScrollBar := T; end;
++
+ procedure RIRegisterTSCROLLINGWINCONTROL(Cl: TPSRuntimeClassImporter);
+ begin
+   with Cl.Add(TScrollingWinControl) do
+   begin
+     RegisterMethod(@TSCROLLINGWINCONTROL.SCROLLINVIEW, 'ScrollInView');
++    RegisterPropertyHelper(@TScrollingWinControl.HORZSCROLLBAR_R, @TScrollingWinControl.HORZSCROLLBAR_W, 'HorzScrollBar');
++    RegisterPropertyHelper(@TScrollingWinControl.VERTSCROLLBAR_R, @TScrollingWinControl.VERTSCROLLBAR_W, 'VertScrollBar');
+   end;
+ end;
+-{$ENDIF}
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TScrollBox'}{$ENDIF}
+@@ -98,7 +110,6 @@ type
+     procedure ACTIVE_R(var T: BOOLEAN);
+     procedure CANVAS_R(var T: TCANVAS);
+     {$IFNDEF CLX}
+-    procedure CLIENTHANDLE_R(var T: HWND);
+     {$ENDIF}
+   end;
+ 
+@@ -123,7 +134,6 @@ procedure TForm_PSHelper.MODALRESULT_R(var T: TMODALRESULT); begin T := Self.MOD
+ procedure TForm_PSHelper.ACTIVE_R(var T: BOOLEAN); begin T := Self.ACTIVE; end;
+ procedure TForm_PSHelper.CANVAS_R(var T: TCANVAS); begin T := Self.CANVAS; end;
+ {$IFNDEF CLX}
+-procedure TForm_PSHelper.CLIENTHANDLE_R(var T: HWND); begin T := Self.CLIENTHANDLE; end;
+ {$ENDIF}
+ 
+ { Innerfuse Pascal Script Class Import Utility (runtime) }
+@@ -132,11 +142,7 @@ procedure RIRegisterTFORM(Cl: TPSRuntimeClassImporter);
+ begin
+   with Cl.Add(TForm) do
+   begin
+-    {$IFDEF DELPHI4UP}
+     RegisterVirtualConstructor(@TForm.CREATENEW, 'CreateNew');
+-    {$ELSE}
+-    RegisterConstructor(@TForm.CREATENEW, 'CreateNew');
+-    {$ENDIF}
+     RegisterMethod(@TForm.CLOSE, 'Close');
+     RegisterMethod(@TForm.HIDE, 'Hide');
+     RegisterMethod(@TForm.SHOW, 'Show');
+@@ -151,7 +157,6 @@ begin
+     RegisterMethod(@TForm.PRINT, 'Print');
+     RegisterMethod(@TForm.SENDCANCELMODE, 'SendCancelMode');
+     RegisterPropertyHelper(@TForm.ACTIVEOLECONTROL_R, @TForm.ACTIVEOLECONTROL_W, 'ActiveOleControl');
+-    RegisterPropertyHelper(@TForm.CLIENTHANDLE_R, nil, 'ClientHandle');
+     RegisterPropertyHelper(@TForm.TILEMODE_R, @TForm.TILEMODE_W, 'TileMode');
+ {$ENDIF}{CLX}
+     RegisterMethod(@TForm.CASCADE, 'Cascade');
+@@ -164,9 +169,6 @@ begin
+     RegisterPropertyHelper(@TForm.MDICHILDREN_R, nil, 'MDIChildren');
+  {$ENDIF}{FPC}
+     RegisterMethod(@TForm.CLOSEQUERY, 'CloseQuery');
+-    RegisterMethod(@TForm.DEFOCUSCONTROL, 'DefocusControl');
+-    RegisterMethod(@TForm.FOCUSCONTROL, 'FocusControl');
+-    RegisterMethod(@TForm.SETFOCUSEDCONTROL, 'SetFocusedControl');
+     RegisterPropertyHelper(@TForm.CANVAS_R, nil, 'Canvas');
+     RegisterPropertyHelper(@TForm.MODALRESULT_R, @TForm.MODALRESULT_W, 'ModalResult');
+     {$ENDIF}{PS_MINIVCL}
+@@ -270,22 +272,7 @@ type
+     {$ENDIF}{FPC}
+ 
+ 
+-    procedure EXENAME_R(var T: STRING);
+-    procedure HELPFILE_R(var T: STRING);
+-    procedure HELPFILE_W(T: STRING);
+-    procedure HINT_R(var T: STRING);
+-    procedure HINT_W(T: STRING);
+-    procedure HINTCOLOR_R(var T: TCOLOR);
+-    procedure HINTCOLOR_W(T: TCOLOR);
+-    procedure HINTPAUSE_R(var T: INTEGER);
+-    procedure HINTPAUSE_W(T: INTEGER);
+-    procedure HINTSHORTPAUSE_R(var T: INTEGER);
+-    procedure HINTSHORTPAUSE_W(T: INTEGER);
+-    procedure HINTHIDEPAUSE_R(var T: INTEGER);
+-    procedure HINTHIDEPAUSE_W(T: INTEGER);
+     procedure MAINFORM_R(var T: {$IFDEF DELPHI3UP}TCustomForm{$ELSE}TFORM{$ENDIF});
+-    procedure SHOWHINT_R(var T: BOOLEAN);
+-    procedure SHOWHINT_W(T: BOOLEAN);
+     procedure SHOWMAINFORM_R(var T: BOOLEAN);
+     procedure SHOWMAINFORM_W(T: BOOLEAN);
+     procedure TERMINATED_R(var T: BOOLEAN);
+@@ -301,10 +288,6 @@ type
+ 
+     procedure ONIDLE_R(var T: TIDLEEVENT);
+     procedure ONIDLE_W(T: TIDLEEVENT);
+-    procedure ONHELP_R(var T: THELPEVENT);
+-    procedure ONHELP_W(T: THELPEVENT);
+-    procedure ONHINT_R(var T: TNOTIFYEVENT);
+-    procedure ONHINT_W(T: TNOTIFYEVENT);
+ 
+     {$IFNDEF FPC}
+     procedure ONMINIMIZE_R(var T: TNOTIFYEVENT);
+@@ -328,22 +311,7 @@ procedure TApplication_PSHelper.UPDATEFORMATSETTINGS_W(T: BOOLEAN); begin Self.U
+ {$ENDIF}{FPC}
+ 
+ 
+-procedure TApplication_PSHelper.EXENAME_R(var T: STRING); begin T := Self.EXENAME; end;
+-procedure TApplication_PSHelper.HELPFILE_R(var T: STRING); begin T := Self.HELPFILE; end;
+-procedure TApplication_PSHelper.HELPFILE_W(T: STRING); begin Self.HELPFILE := T; end;
+-procedure TApplication_PSHelper.HINT_R(var T: STRING); begin T := Self.HINT; end;
+-procedure TApplication_PSHelper.HINT_W(T: STRING); begin Self.HINT := T; end;
+-procedure TApplication_PSHelper.HINTCOLOR_R(var T: TCOLOR); begin T := Self.HINTCOLOR; end;
+-procedure TApplication_PSHelper.HINTCOLOR_W(T: TCOLOR); begin Self.HINTCOLOR := T; end;
+-procedure TApplication_PSHelper.HINTPAUSE_R(var T: INTEGER); begin T := Self.HINTPAUSE; end;
+-procedure TApplication_PSHelper.HINTPAUSE_W(T: INTEGER); begin Self.HINTPAUSE := T; end;
+-procedure TApplication_PSHelper.HINTSHORTPAUSE_R(var T: INTEGER); begin T := Self.HINTSHORTPAUSE; end;
+-procedure TApplication_PSHelper.HINTSHORTPAUSE_W(T: INTEGER); begin Self.HINTSHORTPAUSE := T; end;
+-procedure TApplication_PSHelper.HINTHIDEPAUSE_R(var T: INTEGER); begin T := Self.HINTHIDEPAUSE; end;
+-procedure TApplication_PSHelper.HINTHIDEPAUSE_W(T: INTEGER); begin Self.HINTHIDEPAUSE := T; end;
+ procedure TApplication_PSHelper.MAINFORM_R(var T: {$IFDEF DELPHI3UP}TCustomForm{$ELSE}TFORM{$ENDIF}); begin T := Self.MAINFORM; end;
+-procedure TApplication_PSHelper.SHOWHINT_R(var T: BOOLEAN); begin T := Self.SHOWHINT; end;
+-procedure TApplication_PSHelper.SHOWHINT_W(T: BOOLEAN); begin Self.SHOWHINT := T; end;
+ procedure TApplication_PSHelper.SHOWMAINFORM_R(var T: BOOLEAN); begin T := Self.SHOWMAINFORM; end;
+ procedure TApplication_PSHelper.SHOWMAINFORM_W(T: BOOLEAN); begin Self.SHOWMAINFORM := T; end;
+ procedure TApplication_PSHelper.TERMINATED_R(var T: BOOLEAN); begin T := Self.TERMINATED; end;
+@@ -359,10 +327,6 @@ procedure TApplication_PSHelper.ONDEACTIVATE_W(T: TNOTIFYEVENT); begin Self.ONDE
+ 
+ procedure TApplication_PSHelper.ONIDLE_R(var T: TIDLEEVENT); begin T := Self.ONIDLE; end;
+ procedure TApplication_PSHelper.ONIDLE_W(T: TIDLEEVENT); begin Self.ONIDLE := T; end;
+-procedure TApplication_PSHelper.ONHELP_R(var T: THELPEVENT); begin T := Self.ONHELP; end;
+-procedure TApplication_PSHelper.ONHELP_W(T: THELPEVENT); begin Self.ONHELP := T; end;
+-procedure TApplication_PSHelper.ONHINT_R(var T: TNOTIFYEVENT); begin T := Self.ONHINT; end;
+-procedure TApplication_PSHelper.ONHINT_W(T: TNOTIFYEVENT); begin Self.ONHINT := T; end;
+ 
+ {$IFNDEF FPC}
+ procedure TApplication_PSHelper.ONMINIMIZE_R(var T: TNOTIFYEVENT); begin T := Self.ONMINIMIZE; end;
+@@ -394,40 +358,24 @@ begin
+     {$ENDIF}
+  {$ENDIF}
+     RegisterMethod(@TApplication.BRINGTOFRONT, 'BringToFront');
+-    RegisterMethod(@TApplication.MESSAGEBOX, 'MessageBox');
+     RegisterMethod(@TApplication.PROCESSMESSAGES, 'ProcessMessages');
+     RegisterMethod(@TApplication.TERMINATE, 'Terminate');
+-    RegisterPropertyHelper(@TApplication.EXENAME_R, nil, 'ExeName');
+-    RegisterPropertyHelper(@TApplication.HINT_R, @TApplication.HINT_W, 'Hint');
+     RegisterPropertyHelper(@TApplication.MAINFORM_R, nil, 'MainForm');
+-    RegisterPropertyHelper(@TApplication.SHOWHINT_R, @TApplication.SHOWHINT_W, 'ShowHint');
+     RegisterPropertyHelper(@TApplication.SHOWMAINFORM_R, @TApplication.SHOWMAINFORM_W, 'ShowMainForm');
+     RegisterPropertyHelper(@TApplication.TERMINATED_R, nil, 'Terminated');
+     RegisterPropertyHelper(@TApplication.TITLE_R, @TApplication.TITLE_W, 'Title');
+     RegisterPropertyHelper(@TApplication.ONIDLE_R, @TApplication.ONIDLE_W, 'OnIdle');
+-    RegisterPropertyHelper(@TApplication.ONHINT_R, @TApplication.ONHINT_W, 'OnHint');
+     {$IFNDEF PS_MINIVCL}
+-    RegisterMethod(@TApplication.CONTROLDESTROYED, 'ControlDestroyed');
+-    RegisterMethod(@TApplication.CANCELHINT, 'CancelHint');
+     {$IFNDEF CLX}
+     {$IFNDEF FPC}
+     RegisterMethod(@TApplication.HELPCOMMAND, 'HelpCommand');
+     {$ENDIF}
+-    RegisterMethod(@TApplication.HELPCONTEXT, 'HelpContext');
+     {$IFNDEF FPC}
+     RegisterMethod(@TApplication.HELPJUMP, 'HelpJump');
+     {$ENDIF}
+     {$ENDIF}
+-    RegisterMethod(@TApplication.HANDLEMESSAGE, 'HandleMessage');
+-    RegisterMethod(@TApplication.HIDEHINT, 'HideHint');
+     RegisterMethod(@TApplication.INITIALIZE, 'Initialize');
+     RegisterMethod(@TApplication.RUN, 'Run');
+-    RegisterPropertyHelper(@TApplication.HELPFILE_R, @TApplication.HELPFILE_W, 'HelpFile');
+-    RegisterPropertyHelper(@TApplication.HINTCOLOR_R, @TApplication.HINTCOLOR_W, 'HintColor');
+-    RegisterPropertyHelper(@TApplication.HINTPAUSE_R, @TApplication.HINTPAUSE_W, 'HintPause');
+-    RegisterPropertyHelper(@TApplication.HINTSHORTPAUSE_R, @TApplication.HINTSHORTPAUSE_W, 'HintShortPause');
+-    RegisterPropertyHelper(@TApplication.HINTHIDEPAUSE_R, @TApplication.HINTHIDEPAUSE_W, 'HintHidePause');
+-    RegisterPropertyHelper(@TApplication.ONHELP_R, @TApplication.ONHELP_W, 'OnHelp');
+     {$ENDIF}
+   end;
+ end;
+@@ -560,7 +508,7 @@ begin
+   RIRegisterTCONTROLSCROLLBAR(cl);
+   RIRegisterTSCROLLBOX(cl);
+   {$ENDIF}
+-{$IFNDEF FPC}  RIRegisterTScrollingWinControl(cl);{$ENDIF}
++  RIRegisterTScrollingWinControl(cl);
+   RIRegisterTForm(Cl);
+   {$IFNDEF PS_MINIVCL}
+   RIRegisterTApplication(Cl);
+diff --git a/src/uPSR_graphics.pas b/src/uPSR_graphics.pas
+index abf489c..3d147d2 100644
+--- a/src/uPSR_graphics.pas
++++ b/src/uPSR_graphics.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ 
+ unit uPSR_graphics;
+ {$I PascalScript.inc}
+@@ -24,7 +25,7 @@ uses
+   Classes{$IFDEF CLX}, QGraphics{$ELSE}, Windows, Graphics{$ENDIF} {$IFDEF DELPHI_TOKYO_UP}, UITypes {$ENDIF};
+ {$ELSE}
+ uses
+-  Classes, Graphics,LCLType;
++  Classes, Vcl.Graphics;
+ {$ENDIF}
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TFont'}{$ENDIF}
+@@ -33,20 +34,12 @@ type
+   TFont_PSHelper = class helper for TFont
+   public
+     {$IFNDEF CLX}
+-    procedure HandleR(var T: HFONT);
+-    procedure HandleW(T: HFONT);
+     {$ENDIF}
+-    procedure PixelsPerInchR(var T: Longint);
+-    procedure PixelsPerInchW(T: Longint);
+     procedure StyleR(var T: TFontStyles);
+     procedure StyleW(T: TFontStyles);
+   end;
+ {$IFNDEF CLX}
+-procedure TFont_PSHelper.HandleR(var T: HFONT); begin T := Self.Handle; end;
+-procedure TFont_PSHelper.HandleW(T: HFONT); begin Self.Handle := T; end;
+ {$ENDIF}
+-procedure TFont_PSHelper.PixelsPerInchR(var T: Longint); begin T := Self.PixelsPerInch; end;
+-procedure TFont_PSHelper.PixelsPerInchW(T: Longint); begin {$IFNDEF FPC} Self.PixelsPerInch := T;{$ENDIF} end;
+ procedure TFont_PSHelper.StyleR(var T: TFontStyles); begin T := Self.Style; end;
+ procedure TFont_PSHelper.StyleW(T: TFontStyles); begin Self.Style:= T; end;
+ 
+@@ -56,9 +49,7 @@ begin
+   begin
+     RegisterConstructor(@TFont.Create, 'Create');
+ {$IFNDEF CLX}
+-    RegisterPropertyHelper(@TFont.HandleR, @TFont.HandleW, 'Handle');
+ {$ENDIF}
+-    RegisterPropertyHelper(@TFont.PixelsPerInchR, @TFont.PixelsPerInchW, 'PixelsPerInch');
+     RegisterPropertyHelper(@TFont.StyleR, @TFont.StyleW, 'Style');
+   end;
+ end;
+@@ -93,8 +84,6 @@ type
+   TCanvas_PSHelper = class helper for TCanvas
+   public
+     {$IFNDEF CLX}
+-    procedure HandleR(var T: HDC);
+-    procedure HandleW(T: HDC);
+     {$ENDIF}
+ 
+     procedure PixelsR(var T: Longint; X,Y: Longint);
+@@ -113,8 +102,6 @@ type
+   end;
+ 
+ {$IFNDEF CLX}
+-procedure TCanvas_PSHelper.HandleR(var T: HDC); begin T := Self.Handle; end;
+-procedure TCanvas_PSHelper.HandleW(T: HDC); begin Self.Handle:= T; end;
+ {$ENDIF}
+ 
+ procedure TCanvas_PSHelper.PixelsR(var T: Longint; X,Y: Longint); begin T := Self.Pixels[X,Y]; end;
+@@ -141,7 +128,6 @@ begin
+     RegisterMethod(@TCanvas.Ellipse, 'Ellipse');
+     RegisterMethod(@TCanvas.FillRect, 'FillRect');
+ {$IFDEF FPC}
+-    RegisterMethod(@TCanvas.FloodFill, 'FloodFill');
+ {$ELSE}
+ {$IFNDEF CLX}
+     RegisterMethod(@TCanvas.FloodFill, 'FloodFill');
+@@ -152,12 +138,10 @@ begin
+     RegisterMethod(@TCanvas.Lineto, 'LineTo');
+     RegisterMethod(@TCanvas.Moveto, 'MoveTo');
+     RegisterMethod(@TCanvas.Pie, 'Pie');
+-    RegisterMethod(@TCanvas.Refresh, 'Refresh');
+     RegisterMethod(@TCanvas.TextHeight, 'TextHeight');
+     RegisterMethod(@TCanvas.TextOut, 'TextOut');
+     RegisterMethod(@TCanvas.TextWidth, 'TextWidth');
+ {$IFNDEF CLX}
+-    RegisterPropertyHelper(@TCanvas.HandleR, @TCanvas.HandleW, 'Handle');
+ {$ENDIF}
+     RegisterPropertyHelper(@TCanvas.PixelsR, @TCanvas.PixelsW, 'Pixels');
+   end;
+@@ -367,14 +351,8 @@ type
+     procedure IgnorePalette_W(const T: Boolean);
+     procedure IgnorePalette_R(var T: Boolean);
+     {$ENDIF}
+-    procedure Palette_W(const T: HPALETTE);
+-    procedure Palette_R(var T: HPALETTE);
+     {$ENDIF}
+-    procedure Monochrome_W(const T: Boolean);
+-    procedure Monochrome_R(var T: Boolean);
+     {$IFNDEF CLX}
+-    procedure Handle_W(const T: HBITMAP);
+-    procedure Handle_R(var T: HBITMAP);
+     {$ENDIF}
+     procedure Canvas_R(var T: TCanvas);
+   end;
+@@ -385,14 +363,8 @@ procedure TBitmap_PSHelper.TransparentColor_R(var T: TColor); begin T := Self.Tr
+ procedure TBitmap_PSHelper.IgnorePalette_W(const T: Boolean); begin Self.IgnorePalette := T; end;
+ procedure TBitmap_PSHelper.IgnorePalette_R(var T: Boolean); begin T := Self.IgnorePalette; end;
+ {$ENDIF}
+-procedure TBitmap_PSHelper.Palette_W(const T: HPALETTE); begin Self.Palette := T; end;
+-procedure TBitmap_PSHelper.Palette_R(var T: HPALETTE); begin T := Self.Palette; end;
+ {$ENDIF}
+-procedure TBitmap_PSHelper.Monochrome_W(const T: Boolean); begin Self.Monochrome := T; end;
+-procedure TBitmap_PSHelper.Monochrome_R(var T: Boolean); begin T := Self.Monochrome; end;
+ {$IFNDEF CLX}
+-procedure TBitmap_PSHelper.Handle_W(const T: HBITMAP); begin Self.Handle := T; end;
+-procedure TBitmap_PSHelper.Handle_R(var T: HBITMAP); begin T := Self.Handle; end;
+ {$ENDIF}
+ procedure TBitmap_PSHelper.Canvas_R(var T: TCanvas); begin T := Self.Canvas; end;
+ 
+@@ -406,25 +378,15 @@ begin
+     end;
+     RegisterPropertyHelper(@TBitmap.Canvas_R,nil,'Canvas');
+ {$IFNDEF CLX}
+-    RegisterPropertyHelper(@TBitmap.Handle_R,@TBitmap.Handle_W,'Handle');
+ {$ENDIF}
+ 
+     {$IFNDEF PS_MINIVCL}
+ {$IFNDEF FPC}
+     RegisterMethod(@TBitmap.Dormant, 'Dormant');
+ {$ENDIF}
+-    RegisterMethod(@TBitmap.FreeImage, 'FreeImage');
+ {$IFNDEF CLX}
+-    RegisterMethod(@TBitmap.LoadFromClipboardFormat, 'LoadFromClipboardFormat');
+ {$ENDIF}
+-    RegisterMethod(@TBitmap.LoadFromResourceName, 'LoadFromResourceName');
+-    RegisterMethod(@TBitmap.LoadFromResourceID, 'LoadFromResourceID');
+ {$IFNDEF CLX}
+-    RegisterMethod(@TBitmap.ReleaseHandle, 'ReleaseHandle');
+-    RegisterMethod(@TBitmap.ReleasePalette, 'ReleasePalette');
+-    RegisterMethod(@TBitmap.SaveToClipboardFormat, 'SaveToClipboardFormat');
+-    RegisterPropertyHelper(@TBitmap.Monochrome_R,@TBitmap.Monochrome_W,'Monochrome');
+-    RegisterPropertyHelper(@TBitmap.Palette_R,@TBitmap.Palette_W,'Palette');
+ {$IFNDEF FPC}
+     RegisterPropertyHelper(@TBitmap.IgnorePalette_R,@TBitmap.IgnorePalette_W,'IgnorePalette');
+ {$ENDIF}
+diff --git a/src/uPSR_menus.pas b/src/uPSR_menus.pas
+index 823c187..e6cb809 100644
+--- a/src/uPSR_menus.pas
++++ b/src/uPSR_menus.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ 
+ Unit uPSR_menus;
+ {$I PascalScript.inc}
+@@ -16,17 +17,8 @@ procedure RIRegisterTMENUITEM(Cl: TPSRuntimeClassImporter);
+ procedure RIRegister_Menus(CL: TPSRuntimeClassImporter);
+ 
+ implementation
+-{$IFDEF LINUX}
+-{$IFNDEF FPC}
+-Uses
+-  Libc, SysUtils, Classes, QControls, QMenus, QGraphics;
+-{$ELSE}
+ Uses
+-  SysUtils, Classes, Controls, Menus, Graphics, LCLType, ImgList;
+-{$ENDIF}
+-{$ELSE}
+-Uses {$IFNDEF FPC}WINDOWS,{$ELSE} LCLType,{$ENDIF} SYSUTILS, CLASSES, CONTNRS, MESSAGES, GRAPHICS, IMGLIST, ACTNLIST, Menus;
+-{$ENDIF}
++  SysUtils, Classes, Vcl.Menus, Vcl.Graphics, Vcl.ImgList;
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TPopupList'}{$ENDIF}
+ {$IFNDEF FPC}
+@@ -305,7 +297,6 @@ type
+     procedure AUTOHOTKEYS_W(const T: TMENUAUTOFLAG);
+     procedure AUTOHOTKEYS_R(var T: TMENUAUTOFLAG);
+     {$ENDIF}
+-    procedure HANDLE_R(var T: HMENU);
+     procedure IMAGES_W(const T: TCUSTOMIMAGELIST);
+     procedure IMAGES_R(var T: TCUSTOMIMAGELIST);
+   end;
+@@ -351,8 +342,6 @@ procedure TMenu_PSHelper.AUTOHOTKEYS_R(var T: TMENUAUTOFLAG);
+ begin T := Self.AUTOHOTKEYS; end;
+ {$ENDIF}
+ 
+-procedure TMenu_PSHelper.HANDLE_R(var T: HMENU);
+-begin T := Self.HANDLE; end;
+ 
+ procedure TMenu_PSHelper.IMAGES_W(const T: TCUSTOMIMAGELIST);
+ begin Self.IMAGES := T; end;
+@@ -365,11 +354,7 @@ begin
+ 	with Cl.Add(TMENU) do
+ 	begin
+ 		RegisterConstructor(@TMENU.CREATE, 'Create');
+-		RegisterMethod(@TMENU.DISPATCHCOMMAND, 'DispatchCommand');
+-		RegisterMethod(@TMENU.FINDITEM, 'FindItem');
+ 		RegisterPropertyHelper(@TMENU.IMAGES_R,@TMENU.IMAGES_W,'Images');
+-		RegisterMethod(@TMENU.ISRIGHTTOLEFT, 'IsRightToLeft');
+-		RegisterPropertyHelper(@TMENU.HANDLE_R,nil,'Handle');
+ 		RegisterPropertyHelper(@TMENU.ITEMS_R,nil,'Items');
+ {$IFNDEF FPC}
+ 		RegisterMethod(@TMENU.DISPATCHPOPUP, 'DispatchPopup');
+@@ -494,22 +479,16 @@ type
+     procedure IMAGEINDEX_R(var T: TIMAGEINDEX);
+     procedure HINT_W(const T: STRING);
+     procedure HINT_R(var T: STRING);
+-    procedure HELPCONTEXT_W(const T: THELPCONTEXT);
+-    procedure HELPCONTEXT_R(var T: THELPCONTEXT);
+     procedure GROUPINDEX_W(const T: BYTE);
+     procedure GROUPINDEX_R(var T: BYTE);
+     procedure ENABLED_W(const T: BOOLEAN);
+     procedure ENABLED_R(var T: BOOLEAN);
+     procedure DEFAULT_W(const T: BOOLEAN);
+     procedure DEFAULT_R(var T: BOOLEAN);
+-    procedure SUBMENUIMAGES_W(const T: TCUSTOMIMAGELIST);
+-    procedure SUBMENUIMAGES_R(var T: TCUSTOMIMAGELIST);
+     procedure CHECKED_W(const T: BOOLEAN);
+     procedure CHECKED_R(var T: BOOLEAN);
+     procedure CAPTION_W(const T: STRING);
+     procedure CAPTION_R(var T: STRING);
+-    procedure BITMAP_W(const T: TBITMAP);
+-    procedure BITMAP_R(var T: TBITMAP);
+     {$IFNDEF FPC}
+     procedure AUTOLINEREDUCTION_W(const T: TMENUITEMAUTOFLAG);
+     procedure AUTOLINEREDUCTION_R(var T: TMENUITEMAUTOFLAG);
+@@ -519,12 +498,8 @@ type
+     procedure ACTION_W(const T: TBASICACTION);
+     procedure ACTION_R(var T: TBASICACTION);
+     procedure PARENT_R(var T: TMENUITEM);
+-    procedure MENUINDEX_W(const T: INTEGER);
+-    procedure MENUINDEX_R(var T: INTEGER);
+     procedure ITEMS_R(var T: TMENUITEM; const t1: INTEGER);
+     procedure COUNT_R(var T: INTEGER);
+-    procedure HANDLE_R(var T: HMENU);
+-    procedure COMMAND_R(var T: WORD);
+   end;
+ {$IFNDEF FPC}
+ procedure TMenuItem_PSHelper.ONMEASUREITEM_W(const T: TMENUMEASUREITEMEVENT);
+@@ -582,11 +557,7 @@ begin Self.HINT := T; end;
+ procedure TMenuItem_PSHelper.HINT_R(var T: STRING);
+ begin T := Self.HINT; end;
+ 
+-procedure TMenuItem_PSHelper.HELPCONTEXT_W(const T: THELPCONTEXT);
+-begin Self.HELPCONTEXT := T; end;
+ 
+-procedure TMenuItem_PSHelper.HELPCONTEXT_R(var T: THELPCONTEXT);
+-begin T := Self.HELPCONTEXT; end;
+ 
+ procedure TMenuItem_PSHelper.GROUPINDEX_W(const T: BYTE);
+ begin Self.GROUPINDEX := T; end;
+@@ -606,11 +577,7 @@ begin Self.DEFAULT := T; end;
+ procedure TMenuItem_PSHelper.DEFAULT_R(var T: BOOLEAN);
+ begin T := Self.DEFAULT; end;
+ 
+-procedure TMenuItem_PSHelper.SUBMENUIMAGES_W(const T: TCUSTOMIMAGELIST);
+-begin Self.SUBMENUIMAGES := T; end;
+ 
+-procedure TMenuItem_PSHelper.SUBMENUIMAGES_R(var T: TCUSTOMIMAGELIST);
+-begin T := Self.SUBMENUIMAGES; end;
+ 
+ procedure TMenuItem_PSHelper.CHECKED_W(const T: BOOLEAN);
+ begin Self.CHECKED := T; end;
+@@ -624,11 +591,7 @@ begin Self.CAPTION := T; end;
+ procedure TMenuItem_PSHelper.CAPTION_R(var T: STRING);
+ begin T := Self.CAPTION; end;
+ 
+-procedure TMenuItem_PSHelper.BITMAP_W(const T: TBITMAP);
+-begin Self.BITMAP := T; end;
+ 
+-procedure TMenuItem_PSHelper.BITMAP_R(var T: TBITMAP);
+-begin T := Self.BITMAP; end;
+ 
+ {$IFNDEF FPC}
+ procedure TMenuItem_PSHelper.AUTOLINEREDUCTION_W(const T: TMENUITEMAUTOFLAG);
+@@ -653,11 +616,7 @@ begin T := Self.ACTION; end;
+ procedure TMenuItem_PSHelper.PARENT_R(var T: TMENUITEM);
+ begin T := Self.PARENT; end;
+ 
+-procedure TMenuItem_PSHelper.MENUINDEX_W(const T: INTEGER);
+-begin Self.MENUINDEX := T; end;
+ 
+-procedure TMenuItem_PSHelper.MENUINDEX_R(var T: INTEGER);
+-begin T := Self.MENUINDEX; end;
+ 
+ procedure TMenuItem_PSHelper.ITEMS_R(var T: TMENUITEM; const t1: INTEGER);
+ begin T := Self.ITEMS[t1]; end;
+@@ -665,11 +624,7 @@ begin T := Self.ITEMS[t1]; end;
+ procedure TMenuItem_PSHelper.COUNT_R(var T: INTEGER);
+ begin T := Self.COUNT; end;
+ 
+-procedure TMenuItem_PSHelper.HANDLE_R(var T: HMENU);
+-begin T := Self.HANDLE; end;
+ 
+-procedure TMenuItem_PSHelper.COMMAND_R(var T: WORD);
+-begin T := Self.COMMAND; end;
+ 
+ 
+ procedure RIRegisterTMENUITEM(Cl: TPSRuntimeClassImporter);
+@@ -682,18 +637,17 @@ begin
+ 		RegisterMethod(@TMenuItem.DELETE, 'Delete');
+ 		RegisterMethod(@TMenuItem.CLEAR, 'Clear');
+ 		RegisterVirtualMethod(@TMenuItem.CLICK, 'Click');
+-{$IFNDEF FPC}
+ 		RegisterMethod(@TMenuItem.FIND, 'Find');
++		RegisterMethod(@TMenuItem.ISLINE, 'IsLine');
++{$IFNDEF FPC}
+ 		RegisterMethod(@TMenuItem.NEWTOPLINE, 'NewTopLine');
+ 		RegisterMethod(@TMenuItem.NEWBOTTOMLINE, 'NewBottomLine');
+ 		RegisterMethod(@TMenuItem.INSERTNEWLINEBEFORE, 'InsertNewLineBefore');
+ 		RegisterMethod(@TMenuItem.INSERTNEWLINEAFTER, 'InsertNewLineAfter');
+ 		RegisterMethod(@TMenuItem.RETHINKHOTKEYS, 'RethinkHotkeys');
+ 		RegisterMethod(@TMenuItem.RETHINKLINES, 'RethinkLines');
+-		RegisterMethod(@TMenuItem.ISLINE, 'IsLine');
+ {$ENDIF}
+ 		RegisterMethod(@TMenuItem.INDEXOF, 'IndexOf');
+-		RegisterMethod(@TMenuItem.GETIMAGELIST, 'GetImageList');
+ 		RegisterMethod(@TMenuItem.GETPARENTCOMPONENT, 'GetParentComponent');
+ 		RegisterMethod(@TMenuItem.GETPARENTMENU, 'GetParentMenu');
+ 		RegisterMethod(@TMenuItem.HASPARENT, 'HasParent');
+@@ -706,21 +660,15 @@ begin
+ 		RegisterEventPropertyHelper(@TMenuItem.ONADVANCEDDRAWITEM_R,@TMenuItem.ONADVANCEDDRAWITEM_W,'OnAdvancedDrawItem');
+ 		RegisterEventPropertyHelper(@TMenuItem.ONMEASUREITEM_R,@TMenuItem.ONMEASUREITEM_W,'OnMeasureItem');
+ {$ENDIF}
+-		RegisterPropertyHelper(@TMenuItem.COMMAND_R,nil,'Command');
+-		RegisterPropertyHelper(@TMenuItem.HANDLE_R,nil,'Handle');
+ 		RegisterPropertyHelper(@TMenuItem.COUNT_R,nil,'Count');
+ 		RegisterPropertyHelper(@TMenuItem.ITEMS_R,nil,'Items');
+-		RegisterPropertyHelper(@TMenuItem.MENUINDEX_R,@TMenuItem.MENUINDEX_W,'MenuIndex');
+ 		RegisterPropertyHelper(@TMenuItem.PARENT_R,nil,'Parent');
+ 		RegisterPropertyHelper(@TMenuItem.ACTION_R,@TMenuItem.ACTION_W,'Action');
+-		RegisterPropertyHelper(@TMenuItem.BITMAP_R,@TMenuItem.BITMAP_W,'Bitmap');
+ 		RegisterPropertyHelper(@TMenuItem.CAPTION_R,@TMenuItem.CAPTION_W,'Caption');
+ 		RegisterPropertyHelper(@TMenuItem.CHECKED_R,@TMenuItem.CHECKED_W,'Checked');
+-		RegisterPropertyHelper(@TMenuItem.SUBMENUIMAGES_R,@TMenuItem.SUBMENUIMAGES_W,'SubMenuImages');
+ 		RegisterPropertyHelper(@TMenuItem.DEFAULT_R,@TMenuItem.DEFAULT_W,'Default');
+ 		RegisterPropertyHelper(@TMenuItem.ENABLED_R,@TMenuItem.ENABLED_W,'Enabled');
+ 		RegisterPropertyHelper(@TMenuItem.GROUPINDEX_R,@TMenuItem.GROUPINDEX_W,'GroupIndex');
+-		RegisterPropertyHelper(@TMenuItem.HELPCONTEXT_R,@TMenuItem.HELPCONTEXT_W,'HelpContext');
+ 		RegisterPropertyHelper(@TMenuItem.HINT_R,@TMenuItem.HINT_W,'Hint');
+ 		RegisterPropertyHelper(@TMenuItem.IMAGEINDEX_R,@TMenuItem.IMAGEINDEX_W,'ImageIndex');
+ 		RegisterPropertyHelper(@TMenuItem.RADIOITEM_R,@TMenuItem.RADIOITEM_W,'RadioItem');
+@@ -938,20 +886,25 @@ end;
+ {$ENDIF class_helper_present}
+ {$IFDEF DELPHI10UP}{$ENDREGION}{$ENDIF}
+ 
++{ The functions of the Vcl.Menus unit of Arti Studio. Delphi's NewItem and NewLine have other parameters. }
++function Script_NewItem(const ACaption: string; AShortCut: TShortCut; AOnClick: TNotifyEvent; AOwner: TComponent): TMenuItem;
++begin
++  Result := NewItem(ACaption, AShortCut, AOnClick, AOwner);
++end;
++
++function Script_NewLine(AOwner: TComponent): TMenuItem;
++begin
++  Result := NewLine(AOwner);
++end;
++
+ procedure RIRegister_Menus_Routines(S: TPSExec);
+ begin
+-  S.RegisterDelphiFunction(@SHORTCUT, 'ShortCut', cdRegister);
+-	S.RegisterDelphiFunction(@SHORTCUTTOKEY, 'ShortCutToKey', cdRegister);
+-{$IFNDEF FPC}
+-  S.RegisterDelphiFunction(@SHORTCUTTOTEXT, 'ShortCutToText', cdRegister);
+-  S.RegisterDelphiFunction(@TEXTTOSHORTCUT, 'TextToShortCut', cdRegister);
+-  S.RegisterDelphiFunction(@NEWMENU, 'NewMenu', cdRegister);
+-  S.RegisterDelphiFunction(@NEWPOPUPMENU, 'NewPopupMenu', cdRegister);
+-  S.RegisterDelphiFunction(@NEWSUBMENU, 'NewSubMenu', cdRegister);
+-  S.RegisterDelphiFunction(@NEWITEM, 'NewItem', cdRegister);
+-  S.RegisterDelphiFunction(@NEWLINE, 'NewLine', cdRegister);
+-	S.RegisterDelphiFunction(@DRAWMENUITEM, 'DrawMenuItem', cdRegister);
+-{$ENDIF}	
++  S.RegisterDelphiFunction(@ShortCut, 'ShortCut', cdRegister);
++  S.RegisterDelphiFunction(@ShortCutToKey, 'ShortCutToKey', cdRegister);
++  S.RegisterDelphiFunction(@ShortCutToText, 'ShortCutToText', cdRegister);
++  S.RegisterDelphiFunction(@TextToShortCut, 'TextToShortCut', cdRegister);
++  S.RegisterDelphiFunction(@Script_NewItem, 'NewItem', cdRegister);
++  S.RegisterDelphiFunction(@Script_NewLine, 'NewLine', cdRegister);
+ end;
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TMenuItemStack'}{$ENDIF}
+diff --git a/src/uPSR_stdctrls.pas b/src/uPSR_stdctrls.pas
+index 0a89d5b..782a52f 100644
+--- a/src/uPSR_stdctrls.pas
++++ b/src/uPSR_stdctrls.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ { STDCtrls import unit }
+ unit uPSR_stdctrls;
+ 
+@@ -30,7 +31,7 @@ procedure RIRegister_stdctrls(cl: TPSRuntimeClassImporter);
+ 
+ implementation
+ uses
+-  sysutils, classes{$IFDEF CLX}, QControls, QStdCtrls, QGraphics{$ELSE}, controls, stdctrls, Graphics{$ENDIF}{$IFDEF FPC},buttons{$ENDIF};
++  sysutils, classes{$IFDEF CLX}, QControls, QStdCtrls, QGraphics{$ELSE}, Vcl.Controls, Vcl.StdCtrls, Vcl.Graphics{$ENDIF};
+ 
+ {$IFDEF DELPHI10UP}{$REGION 'TCustomGroupBox'}{$ENDIF}
+ procedure RIRegisterTCUSTOMGROUPBOX(Cl: TPSRuntimeClassImporter);
+@@ -52,10 +53,8 @@ end;
+ type
+   TCustomLabel_PSHelper = class helper for TCustomLabel
+   public
+-    procedure CANVAS_R(var T: TCanvas);
+   end;
+ 
+-procedure TCustomLabel_PSHelper.CANVAS_R(var T: TCanvas); begin T := Self.CANVAS; end;
+ {$ENDIF}{$ENDIF}
+ 
+ procedure RIRegisterTCUSTOMLABEL(Cl: TPSRuntimeClassImporter);
+@@ -64,7 +63,6 @@ begin
+   begin
+     {$IFNDEF PS_MINIVCL}
+     {$IFNDEF CLX}
+-    RegisterPropertyHelper(@TCustomLabel.CANVAS_R, nil, 'Canvas');
+     {$ENDIF}
+     {$ENDIF}
+   end;
+@@ -256,7 +254,6 @@ end;
+ type
+   TCustomComboBox_PSHelper = class helper for TCustomComboBox
+   public
+-    procedure CANVAS_R(var T: TCANVAS);
+     procedure DROPPEDDOWN_R(var T: BOOLEAN);
+     procedure DROPPEDDOWN_W(T: BOOLEAN);
+     procedure ITEMS_R(var T: TSTRINGS);
+@@ -271,7 +268,6 @@ type
+     procedure SELTEXT_W(T: STRING);
+   end;
+ 
+-procedure TCustomComboBox_PSHelper.CANVAS_R(var T: TCANVAS); begin T := Self.CANVAS; end;
+ procedure TCustomComboBox_PSHelper.DROPPEDDOWN_R(var T: BOOLEAN); begin T := Self.DROPPEDDOWN; end;
+ procedure TCustomComboBox_PSHelper.DROPPEDDOWN_W(T: BOOLEAN); begin Self.DROPPEDDOWN := T; end;
+ procedure TCustomComboBox_PSHelper.ITEMS_R(var T: TSTRINGS); begin T := Self.ITEMS; end;
+@@ -297,7 +293,6 @@ begin
+     {$IFNDEF PS_MINIVCL}
+     RegisterMethod(@TCustomComboBox.CLEAR, 'Clear');
+     RegisterMethod(@TCustomComboBox.SELECTALL, 'SelectAll');
+-    RegisterPropertyHelper(@TCustomComboBox.CANVAS_R, nil, 'Canvas');
+     RegisterPropertyHelper(@TCustomComboBox.SELLENGTH_R, @TCustomComboBox.SELLENGTH_W, 'SelLength');
+     RegisterPropertyHelper(@TCustomComboBox.SELSTART_R, @TCustomComboBox.SELSTART_W, 'SelStart');
+     RegisterPropertyHelper(@TCustomComboBox.SELTEXT_R, @TCustomComboBox.SELTEXT_W, 'SelText');
+diff --git a/src/uPSRuntime.pas b/src/uPSRuntime.pas
+index 95dd780..2f860dd 100644
+--- a/src/uPSRuntime.pas
++++ b/src/uPSRuntime.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ unit uPSRuntime;
+ {$I PascalScript.inc}
+ {
+@@ -9167,7 +9168,7 @@ begin
+                 bts64: dec(tbts64(vd.P^));
+                 btU64: dec(tbtu64(vd.P^));
+ {$ENDIF}
+-                btVariant: dec(Variant(vd.P^));
++                btVariant: Variant(vd.P^) := Variant(vd.P^) - 1;
+               else
+                 begin
+                   CMD_Err(ErTypeMismatch);
+@@ -9200,7 +9201,7 @@ begin
+                 bts64: Inc(tbts64(vd.P^));
+                 btU64: Inc(tbtu64(vd.P^));
+ {$ENDIF}
+-                btVariant: Inc(Variant(vd.P^));
++                btVariant: Variant(vd.P^) := Variant(vd.P^) + 1;
+               else
+                 begin
+                   CMD_Err(ErTypeMismatch);
+@@ -10681,6 +10682,9 @@ end;
+   {$ENDIF}
+ {$ELSE}
+   
++  {$IFDEF PS_UNIXCALL64} // Added for Arti Studio on 2026-12-24
++    {$include uPSUnixCall64.inc}
++  {$ELSE}
+   {$IFDEF USEINVOKECALL}
+     {$include InvokeCall.inc}
+     {$DEFINE _INVOKECALL_INC_}
+@@ -10703,6 +10707,7 @@ end;
+     {$include x86.inc}
+   {$ENDIF}
+   {$ENDIF}
++  {$ENDIF}
+ {$ENDIF}
+ 
+ type
+@@ -11648,7 +11653,11 @@ begin
+       Params.Add(NewPPSVariantIFC(Stack[I], False));
+     end;
+     try
++{$IFDEF PS_UNIXCALL64}
++      Result := CallReadHelper(Caller, FSelf, p.Ext1, Params);
++{$ELSE}
+       Result := Caller.InnerfuseCall(FSelf, p.Ext1, cdRegister, Params, nil);
++{$ENDIF}
+     finally
+       DisposePPSVariantIFCList(Params);
+     end;
+@@ -11727,7 +11736,11 @@ begin
+       Params.Add(NewPPSVariantIFC(tt, false));
+     end;
+     try
++{$IFDEF PS_UNIXCALL64}
++      Result := CallReadHelper(Caller, FSelf, p.Ext1, Params);
++{$ELSE}
+       Result := Caller.InnerfuseCall(FSelf, p.Ext1, cdRegister, Params, nil);
++{$ENDIF}
+     finally
+       DestroyHeapVariant(tt);
+       DisposePPSVariantIFCList(Params);
+@@ -12527,6 +12540,9 @@ end;
+   {$ifend}
+ {$endif}
+ 
++{$ifdef PS_UNIXCALL64} // Added for Arti Studio on 2026-12-24
++{$include uPSUnixEvents64.inc}
++{$else}
+ {$ifdef empty_methods_handler}
+ procedure MyAllMethodsHandler;
+ begin
+@@ -13155,6 +13171,7 @@ begin
+ end;
+ {$ENDIF CPU64}
+ {$endif empty_methods_handler}
++{$endif PS_UNIXCALL64}
+ 
+ function TPSRuntimeClassImporter.FindClass(const Name: tbtString): TPSRuntimeClass;
+ var
+diff --git a/src/uPSUnixCall64.inc b/src/uPSUnixCall64.inc
+new file mode 100644
+index 0000000..ead51a3
+--- /dev/null
++++ b/src/uPSUnixCall64.inc
+@@ -0,0 +1,687 @@
++{ Added for Arti Studio on 2026-12-24.
++
++  Calls between scripts and compiled code for 64-bit Unix (macOS and Linux) with
++  Free Pascal, on processors of ARM (aarch64) and Intel (x86_64). It takes the place of
++  x64.inc, arm64.inc and InvokeCall.inc there, and of the empty MyAllMethodsHandler that
++  Pascal Script has for all 64-bit targets of Free Pascal, with which events of scripts did
++  nothing.
++
++  Both directions put every value in the same places, which Locate decides. The rules are
++  those of compiler/aarch64/cpupara.pas and compiler/x86_64/cpupara.pas of Free Pascal 3.2.
++
++  Scripts do not tell whether a record or static array is const or by value. For those that
++  the two pass differently (static arrays on ARM, and records of more than 16 bytes on
++  Intel) const is assumed, except that functions with cdecl get records by value. }
++
++const
++  EmptyPChar: array[0..0] of tbtChar = #0;
++  {$IFDEF CPUAARCH64}
++  IntRegCount = 8;
++  {$ELSE}
++  IntRegCount = 6;
++  {$ENDIF}
++  MMRegCount = 8;
++
++type
++  { The assembler code below knows the offsets of these fields. }
++  TPSCallFrame = packed record
++    IntRegs: array[0..7] of Int64;      {   0: X0-X7, or RDI, RSI, RDX, RCX, R8, R9 }
++    MMRegs: array[0..7] of Int64;       {  64: D0-D7, or XMM0-XMM7 }
++    IndirectResult: Pointer;            { 128: X8 }
++    Stack: Pointer;                     { 136: the other parameters }
++    StackSize: Int64;                   { 144: a multiple of 16 }
++    IntResults: array[0..1] of Int64;   { 152: X0 and X1, or RAX and RDX }
++    MMResults: array[0..3] of Int64;    { 168: D0-D3, or XMM0 and XMM1 }
++    UsesFPU: Int64;                     { 200: 1 when the result is in ST0, 2 for Currency }
++    FPUResult: array[0..1] of Int64;    { 208: ST0 }
++  end;                                  { 224 }
++  PPSCallFrame = ^TPSCallFrame;
++
++  { The pieces of a value, and where each of them is }
++  TPSPlace = record
++    Count: Integer;
++    Data: array[0..3] of Pointer;
++    Size: array[0..3] of Integer;
++    IsRegister: Boolean;
++  end;
++
++  TPSValueKind = (vkInt, vkMM, vkMemory, vkAddress);
++  { vkAddress: the address of the value is passed instead of the value }
++  TPSValueClass = record
++    Kind: TPSValueKind;                   { vkInt also stands for a mixture }
++    Count: Integer;
++    IsMM: array[0..3] of Boolean;
++    Size: array[0..3] of Integer;
++    Total, Align: Integer;
++  end;
++
++  TPSPlaces = record
++    Frame: PPSCallFrame;
++    IntUsed, MMUsed: Integer;
++    StackUsed: Integer;
++  end;
++
++{ The simple fields of a record or static array. False when there are too many. }
++
++type
++  TPSField = record
++    Offset, Size: Integer;
++    IsFloat, IsExtended: Boolean;
++  end;
++  TPSFields = record
++    Count: Integer;
++    Items: array[0..31] of TPSField;
++  end;
++
++function AddFields(aType: TPSTypeRec; Offset: Integer; var Fields: TPSFields): Boolean;
++var
++  I: Integer;
++  Item: TPSTypeRec;
++begin
++  Result := False;
++  case aType.BaseType of
++    btRecord:
++      for I := 0 to TPSTypeRec_Record(aType).FieldTypes.Count - 1 do
++        if not AddFields(TPSTypeRec_Record(aType).FieldTypes[I], Offset +
++          Integer(IPointer(TPSTypeRec_Record(aType).RealFieldOffsets[I])), Fields) then Exit;
++    btStaticArray:
++      begin
++        Item := TPSTypeRec_StaticArray(aType).ArrayType;
++        for I := 0 to TPSTypeRec_StaticArray(aType).Size - 1 do
++          if not AddFields(Item, Offset + I * Integer(Item.RealSize), Fields) then Exit;
++      end;
++  else
++    if Fields.Count > High(Fields.Items) then Exit;
++    Fields.Items[Fields.Count].Offset := Offset;
++    Fields.Items[Fields.Count].Size := aType.RealSize;
++    Fields.Items[Fields.Count].IsFloat := aType.BaseType in [btSingle, btDouble, btExtended];
++    Fields.Items[Fields.Count].IsExtended := (aType.BaseType = btExtended) and
++      (SizeOf(tbtExtended) > 8);
++    Inc(Fields.Count);
++  end;
++  Result := True;
++end;
++
++{ Integer pieces of 8 bytes }
++procedure ClassifyAsInt(Size: Integer; var C: TPSValueClass);
++begin
++  C.Kind := vkInt;
++  C.Count := 0;
++  C.Total := Size;
++  C.Align := 8;
++  while Size > 0 do
++  begin
++    C.IsMM[C.Count] := False;
++    C.Size[C.Count] := Size;
++    if Size > 8 then
++      C.Size[C.Count] := 8;
++    Dec(Size, 8);
++    Inc(C.Count);
++  end;
++end;
++
++procedure ClassifyRecord(aType: TPSTypeRec; IsResult, IsCdecl: Boolean; var C: TPSValueClass);
++var
++  Fields: TPSFields;
++  Size, I: Integer;
++begin
++  Size := aType.RealSize;
++  Fields.Count := 0;
++  C.Kind := vkAddress;
++  C.Total := Size;
++  if (Size = 0) or (Size > 32) or not AddFields(aType, 0, Fields) then
++    Fields.Count := 0;
++  {$IFDEF CPUAARCH64}
++  { Up to four floating point numbers of one size have a register each. }
++  if (Fields.Count >= 1) and (Fields.Count <= 4) and
++    (Fields.Count * Fields.Items[0].Size = Size) then
++  begin
++    C.Kind := vkMM;
++    C.Count := Fields.Count;
++    C.Align := Fields.Items[0].Size;
++    for I := 0 to Fields.Count - 1 do
++    begin
++      if not Fields.Items[I].IsFloat or (Fields.Items[I].Size <> Fields.Items[0].Size) then
++        C.Kind := vkAddress;
++      C.IsMM[I] := True;
++      C.Size[I] := Fields.Items[I].Size;
++    end;
++  end;
++  if (C.Kind = vkAddress) and (Size <= 16) then
++  begin
++    ClassifyAsInt(Size, C);
++    C.Align := 1;
++    for I := 0 to Fields.Count - 1 do
++      if Fields.Items[I].Size > C.Align then
++        C.Align := Fields.Items[I].Size;
++  end;
++  {$ELSE}
++  if (Size <= 16) and (Fields.Count > 0) then
++  begin
++    { Eight bytes go to an SSE register when they are only floating point numbers. }
++    ClassifyAsInt(Size, C);
++    for I := 0 to C.Count - 1 do
++      C.IsMM[I] := True;
++    for I := 0 to Fields.Count - 1 do
++      if Fields.Items[I].IsExtended or (Fields.Items[I].Offset mod Fields.Items[I].Size <> 0) then
++        C.Kind := vkAddress
++      else if not Fields.Items[I].IsFloat then
++        C.IsMM[Fields.Items[I].Offset div 8] := False;
++  end;
++  if (C.Kind = vkAddress) and IsCdecl and not IsResult then
++  begin
++    C.Kind := vkMemory;
++    C.Align := 8;
++  end;
++  {$ENDIF}
++end;
++
++{ How a parameter that is not var, or a result, is passed. }
++procedure ClassifyValue(aType: TPSTypeRec; IsResult, IsCdecl: Boolean; var C: TPSValueClass);
++begin
++  case aType.BaseType of
++    btSingle, btDouble, btExtended:
++      begin
++        C.Kind := vkMM;
++        C.Count := 1;
++        C.IsMM[0] := True;
++        C.Size[0] := aType.RealSize;
++        C.Total := aType.RealSize;
++        C.Align := aType.RealSize;
++        if aType.RealSize > 8 then
++        begin
++          C.Kind := vkMemory;
++          C.Align := 8;
++          if IsCdecl then
++            C.Align := 16;
++        end;
++      end;
++    {$IFDEF CPUX86_64}
++    btCurrency:
++      begin
++        ClassifyAsInt(aType.RealSize, C);
++        if IsResult then
++          C.Kind := vkMemory;
++      end;
++    {$ENDIF}
++    btRecord:
++      ClassifyRecord(aType, IsResult, IsCdecl, C);
++    btStaticArray:
++      begin
++        C.Kind := vkAddress;
++        {$IFDEF CPUAARCH64}
++        if IsResult then
++          ClassifyRecord(aType, IsResult, IsCdecl, C);
++        {$ENDIF}
++      end;
++    btSet:
++      if aType.RealSize <= {$IFDEF CPUAARCH64}16{$ELSE}4{$ENDIF} then
++      begin
++        ClassifyAsInt(aType.RealSize, C);
++        C.Align := 1;
++      end
++      else
++        C.Kind := vkAddress;
++    btVariant:
++      C.Kind := vkAddress;
++    btProcPtr:
++      ClassifyAsInt(SizeOf(TMethod), C);
++    btArray, btString, {$IFNDEF PS_NOWIDESTRING}btWideString, btUnicodeString,{$ENDIF}
++    btPChar, btClass, btInterface:
++      ClassifyAsInt(SizeOf(Pointer), C);
++  else
++    ClassifyAsInt(aType.RealSize, C);
++    C.Align := aType.RealSize;
++  end;
++end;
++
++procedure InitPlaces(Frame: PPSCallFrame; var Places: TPSPlaces);
++begin
++  Places.Frame := Frame;
++  Places.IntUsed := 0;
++  Places.MMUsed := 0;
++  Places.StackUsed := 0;
++end;
++
++{ Finds the next place for a value: registers, or the stack when they do not suffice. }
++procedure Locate(var Places: TPSPlaces; const C: TPSValueClass; var Place: TPSPlace);
++var
++  I, IntCount, MMCount, Size: Integer;
++begin
++  Place.Count := C.Count;
++  IntCount := 0;
++  MMCount := 0;
++  if C.Kind <> vkMemory then
++    for I := 0 to C.Count - 1 do
++      if C.IsMM[I] then
++        Inc(MMCount)
++      else
++        Inc(IntCount);
++  Place.IsRegister := (C.Kind <> vkMemory) and (Places.IntUsed + IntCount <= IntRegCount) and
++    (Places.MMUsed + MMCount <= MMRegCount);
++  if Place.IsRegister then
++  begin
++    for I := 0 to C.Count - 1 do
++    begin
++      Place.Size[I] := C.Size[I];
++      if C.IsMM[I] then
++      begin
++        Place.Data[I] := @Places.Frame^.MMRegs[Places.MMUsed];
++        Inc(Places.MMUsed);
++      end
++      else
++      begin
++        Place.Data[I] := @Places.Frame^.IntRegs[Places.IntUsed];
++        Inc(Places.IntUsed);
++      end;
++    end;
++    Exit;
++  end;
++  {$IFDEF CPUAARCH64}
++  { Later parameters do not get the registers that are left. }
++  if IntCount > 0 then
++    Places.IntUsed := IntRegCount;
++  if MMCount > 0 then
++    Places.MMUsed := MMRegCount;
++  {$ENDIF}
++  I := {$IF defined(CPUAARCH64) and defined(DARWIN)}C.Align{$ELSE}8{$IFEND};
++  if C.Align > I then
++    I := C.Align;
++  Places.StackUsed := (Places.StackUsed + I - 1) div I * I;
++  Place.Count := 1;
++  Place.Data[0] := Pointer(IPointer(Places.Frame^.Stack) + IPointer(Places.StackUsed));
++  Place.Size[0] := C.Total;
++  Size := C.Total;
++  { macOS on ARM packs them. Elsewhere each one has a multiple of 8 bytes. }
++  {$IF not (defined(CPUAARCH64) and defined(DARWIN))}
++  Size := (Size + 7) and not 7;
++  {$IFEND}
++  Inc(Places.StackUsed, Size);
++end;
++
++procedure LocateInt(var Places: TPSPlaces; var Place: TPSPlace);
++var
++  C: TPSValueClass;
++begin
++  ClassifyAsInt(8, C);
++  Locate(Places, C, Place);
++end;
++
++procedure PutPointer(var Places: TPSPlaces; Value: Pointer);
++var
++  Place: TPSPlace;
++begin
++  LocateInt(Places, Place);
++  PPointer(Place.Data[0])^ := Value;
++end;
++
++function TakePointer(var Places: TPSPlaces): Pointer;
++var
++  Place: TPSPlace;
++begin
++  LocateInt(Places, Place);
++  Result := PPointer(Place.Data[0])^;
++end;
++
++procedure PutValue(const Place: TPSPlace; Source: Pointer);
++var
++  I: Integer;
++begin
++  for I := 0 to Place.Count - 1 do
++  begin
++    Move(Source^, Place.Data[I]^, Place.Size[I]);
++    Source := Pointer(IPointer(Source) + IPointer(Place.Size[I]));
++  end;
++end;
++
++procedure TakeValue(const Place: TPSPlace; Dest: Pointer);
++var
++  I: Integer;
++begin
++  for I := 0 to Place.Count - 1 do
++  begin
++    Move(Place.Data[I]^, Dest^, Place.Size[I]);
++    Dest := Pointer(IPointer(Dest) + IPointer(Place.Size[I]));
++  end;
++end;
++
++{ How a result in the register of the FPU is stored }
++function FPUUse(aType: TPSTypeRec; const C: TPSValueClass): Integer;
++begin
++  Result := 0;
++  if C.Kind = vkMemory then
++    if aType.BaseType = btCurrency then
++      Result := 2
++    else
++      Result := 1;
++end;
++
++{ The places of a result that is returned in registers }
++procedure LocateResult(var Frame: TPSCallFrame; const C: TPSValueClass; var Place: TPSPlace);
++var
++  I, IntUsed, MMUsed: Integer;
++begin
++  Place.Count := C.Count;
++  IntUsed := 0;
++  MMUsed := 0;
++  for I := 0 to C.Count - 1 do
++  begin
++    Place.Size[I] := C.Size[I];
++    if C.Kind = vkMemory then
++      Place.Data[I] := @Frame.FPUResult
++    else if C.IsMM[I] then
++    begin
++      Place.Data[I] := @Frame.MMResults[MMUsed];
++      Inc(MMUsed);
++    end
++    else
++    begin
++      Place.Data[I] := @Frame.IntResults[IntUsed];
++      Inc(IntUsed);
++    end;
++  end;
++end;
++
++type
++  TPSResultKind = (rkRegister, rkParameter, rkIndirect);
++  { rkIndirect: in the memory that X8 points to }
++
++function ResultKind(aType: TPSTypeRec; IsCdecl: Boolean): TPSResultKind;
++var
++  C: TPSValueClass;
++begin
++  Result := rkParameter;
++  if (aType.BaseType in [btString, {$IFNDEF PS_NOWIDESTRING}btWideString, btUnicodeString,{$ENDIF}
++    btInterface, btArray, btVariant]) or IsManagedType(aType) then Exit;
++  ClassifyValue(aType, True, IsCdecl, C);
++  if C.Kind <> vkAddress then
++    Result := rkRegister
++  {$IFDEF CPUAARCH64}
++  else
++    Result := rkIndirect;
++  {$ENDIF}
++end;
++
++function ResultAsRegister(b: TPSTypeRec): Boolean;
++begin
++  Result := ResultKind(b, False) = rkRegister;
++end;
++
++{ Calls Address with the registers and the stack of Frame, and puts the results there. }
++{$IFDEF CPUAARCH64}
++procedure CallWithFrame(Address: Pointer; Frame: PPSCallFrame); assembler; nostackframe;
++asm
++  stp x29, x30, [sp, #-32]!
++  mov x29, sp
++  stp x19, x20, [sp, #16]
++  mov x20, x0
++  mov x19, x1
++  ldr x9, [x19, #144]
++  ldr x10, [x19, #136]
++  sub sp, sp, x9
++  mov x11, sp
++.LCopy:
++  cbz x9, .LCopied
++  ldr x12, [x10], #8
++  str x12, [x11], #8
++  sub x9, x9, #8
++  b .LCopy
++.LCopied:
++  ldp d0, d1, [x19, #64]
++  ldp d2, d3, [x19, #80]
++  ldp d4, d5, [x19, #96]
++  ldp d6, d7, [x19, #112]
++  ldr x8, [x19, #128]
++  ldp x0, x1, [x19]
++  ldp x2, x3, [x19, #16]
++  ldp x4, x5, [x19, #32]
++  ldp x6, x7, [x19, #48]
++  blr x20
++  stp x0, x1, [x19, #152]
++  stp d0, d1, [x19, #168]
++  stp d2, d3, [x19, #184]
++  mov sp, x29
++  ldp x19, x20, [sp, #16]
++  ldp x29, x30, [sp], #32
++  ret
++end;
++{$ELSE}
++{$ASMMODE INTEL}
++procedure CallWithFrame(Address: Pointer; Frame: PPSCallFrame); assembler; nostackframe;
++asm
++  push rbp
++  mov rbp, rsp
++  push rbx
++  push r12
++  mov r12, rdi
++  mov rbx, rsi
++  mov rcx, [rbx + 144]
++  sub rsp, rcx
++  mov rsi, [rbx + 136]
++  mov rdi, rsp
++  shr rcx, 3
++  cld
++  rep movsq
++  movq xmm0, qword ptr [rbx + 64]
++  movq xmm1, qword ptr [rbx + 72]
++  movq xmm2, qword ptr [rbx + 80]
++  movq xmm3, qword ptr [rbx + 88]
++  movq xmm4, qword ptr [rbx + 96]
++  movq xmm5, qword ptr [rbx + 104]
++  movq xmm6, qword ptr [rbx + 112]
++  movq xmm7, qword ptr [rbx + 120]
++  mov rdi, [rbx]
++  mov rsi, [rbx + 8]
++  mov rdx, [rbx + 16]
++  mov rcx, [rbx + 24]
++  mov r8, [rbx + 32]
++  mov r9, [rbx + 40]
++  mov eax, 8
++  call r12
++  mov [rbx + 152], rax
++  mov [rbx + 160], rdx
++  movq qword ptr [rbx + 168], xmm0
++  movq qword ptr [rbx + 176], xmm1
++  cmp qword ptr [rbx + 200], 0
++  je @@Done
++  cmp qword ptr [rbx + 200], 2
++  je @@Currency
++  fstp tbyte ptr [rbx + 208]
++  jmp @@Done
++@@Currency:
++  fistp qword ptr [rbx + 208]
++@@Done:
++  lea rsp, [rbp - 16]
++  pop r12
++  pop rbx
++  pop rbp
++end;
++{$ENDIF}
++
++function TPSExec.InnerfuseCall(_Self, Address: Pointer; CallingConv: TPSCallingConvention;
++  Params: TPSList; res: PPSVariantIFC): Boolean;
++var
++  Frame: TPSCallFrame;
++  Places: TPSPlaces;
++  Stack: array of Int64;
++  OpenArrays: TPSList;
++  IsConstructor, IsCdecl: Boolean;
++  Kind: TPSResultKind;
++  C: TPSValueClass;
++  Place: TPSPlace;
++  Size: Int64;
++  I: Integer;
++  Sets: array of Int64;
++
++  function Dereference(P: PPSVariantIFC): PPSVariantIFC;
++  begin
++    if (P <> nil) and (P^.aType.BaseType = btPointer) then
++    begin
++      P^.aType := Pointer(Pointer(IPointer(P^.Dta) + PointerSize)^);
++      P^.Dta := Pointer(P^.Dta^);
++    end;
++    Result := P;
++  end;
++
++  function PutParam(P: PPSVariantIFC; Index: Integer): Boolean;
++  var
++    C: TPSValueClass;
++    Place: TPSPlace;
++    OpenArray: POpenArray;
++    Method: TMethod;
++    Value: Int64;
++  begin
++    Result := False;
++    if P = nil then Exit;
++    if (P^.aType.BaseType = btArray) and
++      (Copy(P^.aType.ExportName, 1, 10) = '!OPENARRAY') then
++    begin
++      OpenArray := CreateOpenArray(P^.VarParam, Self, P);
++      if OpenArray = nil then Exit;
++      OpenArrays.Add(OpenArray);
++      PutPointer(Places, OpenArray^.Data);
++      PutPointer(Places, Pointer(IPointer(OpenArray^.ItemCount - 1)));
++      Exit(True);
++    end;
++    if P^.VarParam then
++    begin
++      { A set can take fewer bytes in a script than in the program. }
++      if (P^.aType.BaseType = btSet) and (P^.aType.RealSize < SizeOf(Int64)) then
++      begin
++        Sets[Index] := 0;
++        Move(P^.Dta^, Sets[Index], P^.aType.RealSize);
++        PutPointer(Places, @Sets[Index]);
++      end
++      else
++        PutPointer(Places, P^.Dta);
++      Exit(True);
++    end;
++    ClassifyValue(P^.aType, False, IsCdecl, C);
++    if C.Kind = vkAddress then
++    begin
++      PutPointer(Places, P^.Dta);
++      Exit(True);
++    end;
++    Locate(Places, C, Place);
++    case P^.aType.BaseType of
++      btProcPtr:
++        begin
++          Method := MkMethod(Self, tbtU32(P^.Dta^));
++          PutValue(Place, @Method);
++        end;
++      btPChar:
++        if Pointer(P^.Dta^) = nil then
++          PPointer(Place.Data[0])^ := @EmptyPChar
++        else
++          PutValue(Place, P^.Dta);
++      btS8, btS16, btS32:
++        begin
++          { macOS wants the caller to extend them. }
++          case P^.aType.BaseType of
++            btS8: Value := tbtS8(P^.Dta^);
++            btS16: Value := tbtS16(P^.Dta^);
++          else
++            Value := tbtS32(P^.Dta^);
++          end;
++          if Place.IsRegister then
++            PInt64(Place.Data[0])^ := Value
++          else
++            PutValue(Place, @Value);
++        end;
++    else
++      PutValue(Place, P^.Dta);
++    end;
++    Result := True;
++  end;
++
++begin
++  Result := False;
++  { Constructors have 64 or 128 added. }
++  IsConstructor := Integer(CallingConv) and 64 <> 0;
++  CallingConv := TPSCallingConvention(Integer(CallingConv) and not (64 or 128));
++  IsCdecl := CallingConv = cdCdecl;
++  if Address = nil then Exit;
++
++  FillChar(Frame, SizeOf(Frame), 0);
++  Size := 64;
++  for I := 0 to Params.Count - 1 do
++  begin
++    Dereference(Params[I]);
++    if Params[I] <> nil then
++      Inc(Size, 32 + Int64(PPSVariantIFC(Params[I])^.aType.RealSize));
++  end;
++  SetLength(Stack, Size div 8 + 1);
++  SetLength(Sets, Params.Count);
++  Frame.Stack := @Stack[0];
++  InitPlaces(@Frame, Places);
++  OpenArrays := TPSList.Create;
++  try
++    if IsConstructor then
++    begin
++      { The class comes before the flag that makes it create an object. }
++      if not PutParam(Params[0], 0) then Exit;
++      DisposePPSVariantIFC(Params[0]);
++      Params.Delete(0);
++    end;
++    if _Self <> nil then
++      PutPointer(Places, _Self);
++
++    Kind := rkRegister;
++    res := Dereference(res);
++    if res <> nil then
++    begin
++      Kind := ResultKind(res^.aType, IsCdecl);
++      if Kind = rkParameter then
++        PutPointer(Places, res^.Dta)
++      else if Kind = rkIndirect then
++        Frame.IndirectResult := res^.Dta
++      else
++      begin
++        ClassifyValue(res^.aType, True, IsCdecl, C);
++        Frame.UsesFPU := FPUUse(res^.aType, C);
++      end;
++    end;
++    for I := 0 to Params.Count - 1 do
++      if not PutParam(Params[I], I) then Exit;
++
++    Frame.StackSize := (Places.StackUsed + 15) and not 15;
++    CallWithFrame(Address, @Frame);
++
++    for I := 0 to Params.Count - 1 do
++      with PPSVariantIFC(Params[I])^ do
++        if VarParam and (aType.BaseType = btSet) and (aType.RealSize < SizeOf(Int64)) then
++          Move(Sets[I], Dta^, aType.RealSize);
++    if (res <> nil) and (Kind = rkRegister) then
++    begin
++      LocateResult(Frame, C, Place);
++      TakeValue(Place, res^.Dta);
++    end;
++    Result := True;
++  finally
++    for I := OpenArrays.Count - 1 downto 0 do
++      DestroyOpenArray(Self, OpenArrays[I]);
++    OpenArrays.Free;
++  end;
++end;
++
++{ Reads a property with a procedure whose first parameter is var. An enumeration or a set can take
++  four bytes in the program and one in the script, so a small value goes through a larger place. }
++function CallReadHelper(Caller: TPSExec; Instance, Address: Pointer; Params: TPSList): Boolean;
++var
++  Item: PPSVariantIFC;
++  Target: Pointer;
++  Value: Int64;
++begin
++  Item := Params[0];
++  Target := nil;
++  if Item^.aType.BaseType in [btU8, btS8, btU16, btS16, btSet] then
++    if Item^.aType.RealSize < SizeOf(Value) then
++    begin
++      Value := 0;
++      Target := Item^.Dta;
++      Item^.Dta := @Value;
++    end;
++  Result := Caller.InnerfuseCall(Instance, Address, cdRegister, Params, nil);
++  if Target <> nil then
++    Move(Value, Target^, Item^.aType.RealSize);
++end;
+diff --git a/src/uPSUnixEvents64.inc b/src/uPSUnixEvents64.inc
+new file mode 100644
+index 0000000..2b7b8f1
+--- /dev/null
++++ b/src/uPSUnixEvents64.inc
+@@ -0,0 +1,228 @@
++{ Added for Arti Studio on 2026-12-24.
++
++  Compiled code calls a procedure of a script, as with an event of a component. See
++  uPSUnixCall64.inc. }
++
++{ Called by MyAllMethodsHandler. Frame has the registers and the stack of the caller. }
++procedure HandleMethodCall(Frame: PPSCallFrame);
++var
++  Info: PScriptMethodInfo;
++  Se: TPSExec;
++  Places: TPSPlaces;
++  Decl, Item: tbtString;
++  Params: TPSList;
++  Res, Param: PIFVariant;
++  aType: TPSTypeRec;
++  C: TPSValueClass;
++  Place: TPSPlace;
++  Value: array[0..31] of Byte;
++  Source: Pointer;
++  Handler: TPSExceptionHandler;
++  Kind: TPSResultKind;
++  Raised: TObject;
++  I: Integer;
++  Number: Int64;
++
++  { A script gets the variable itself. }
++  function NewReference(aType: TPSTypeRec; Data: Pointer): PIFVariant;
++  begin
++    Result := CreateHeapVariant(Se.FindType2(btPointer));
++    PPSVariantPointer(Result)^.DestType := aType;
++    PPSVariantPointer(Result)^.DataDest := Data;
++  end;
++
++begin
++  Info := PScriptMethodInfo(Frame^.IntRegs[0]);
++  Se := Info^.Se;
++  InitPlaces(Frame, Places);
++  { That was Self. }
++  TakePointer(Places);
++
++  Res := nil;
++  Kind := rkRegister;
++  Params := TPSList.Create;
++  try
++    { The type of the result, or -1, and the parameters: ! for var, or @, and the type }
++    Decl := TPSInternalProcRec(Se.FProcs[Info^.ProcNo]).ExportDecl;
++    Item := GRFW(Decl);
++    if Item <> '-1' then
++    begin
++      aType := Se.GetTypeNo(StrToInt(string(Item)));
++      Kind := ResultKind(aType, False);
++      case Kind of
++        rkRegister: Res := CreateHeapVariant(aType);
++        rkParameter: Res := NewReference(aType, TakePointer(Places));
++        rkIndirect: Res := NewReference(aType, Frame^.IndirectResult);
++      end;
++    end;
++
++    { The stack of a script has the first parameter at the end. }
++    while Decl <> '' do
++    begin
++      Item := GRFW(Decl);
++      aType := Se.GetTypeNo(StrToInt(string(Copy(Item, 2, MaxInt))));
++      { An open array looks the same here as a dynamic one, but is passed differently. Only
++        types that the program has registered are certain to be dynamic arrays. }
++      if (aType.BaseType = btArray) and (aType.ExportName = '') then
++        raise EPSException.Create('An event with an open array cannot call a script.', Se,
++          Info^.ProcNo, 0);
++      if Item[1] in ['!', '%'] then
++        Param := NewReference(aType, TakePointer(Places))
++      else if aType.BaseType = btProcPtr then
++        raise EPSException.Create('An event with a method as parameter cannot call a script.',
++          Se, Info^.ProcNo, 0)
++      else
++      begin
++        ClassifyValue(aType, False, False, C);
++        if C.Kind = vkAddress then
++          Source := TakePointer(Places)
++        else
++        begin
++          Locate(Places, C, Place);
++          TakeValue(Place, @Value);
++          Source := @Value;
++        end;
++        Param := CreateHeapVariant(aType);
++        CopyArrayContents(@PPSVariantData(Param)^.Data, Source, 1, aType);
++      end;
++      if Params.Count = 0 then
++        Params.Add(Param)
++      else
++      begin
++        Params.Add(nil);
++        for I := Params.Count - 1 downto 1 do
++          Params[I] := Params[I - 1];
++        Params[0] := Param;
++      end;
++    end;
++    if Res <> nil then
++      Params.Add(Res);
++
++    Handler := TPSExceptionHandler.Create;
++    Handler.FinallyOffset := InvalidVal;
++    Handler.ExceptOffset := InvalidVal;
++    Handler.Finally2Offset := InvalidVal;
++    Handler.EndOfBlock := InvalidVal;
++    Handler.CurrProc := nil;
++    Handler.BasePtr := Se.FCurrStackBase;
++    Handler.StackSize := Se.FStack.Count;
++    I := Se.FExceptionStack.Add(Handler);
++    Se.RunProc(Params, Info^.ProcNo);
++    if (I < Se.FExceptionStack.Count) and (Se.FExceptionStack[I] = Handler) then
++    begin
++      Se.FExceptionStack.Remove(Handler);
++      Handler.Free;
++    end;
++
++    if (Res <> nil) and (Kind = rkRegister) then
++    begin
++      ClassifyValue(Res^.FType, True, False, C);
++      Frame^.UsesFPU := FPUUse(Res^.FType, C);
++      LocateResult(Frame^, C, Place);
++      Source := @PPSVariantData(Res)^.Data;
++      case Res^.FType.BaseType of
++        btS8: Number := tbtS8(Source^);
++        btS16: Number := tbtS16(Source^);
++        btS32: Number := tbtS32(Source^);
++      else
++        Number := 0;
++        PutValue(Place, Source);
++      end;
++      if Res^.FType.BaseType in [btS8, btS16, btS32] then
++        Frame^.IntResults[0] := Number;
++    end;
++  finally
++    { The result is the last one. }
++    for I := 0 to Params.Count - 1 do
++      DestroyHeapVariant(Params[I]);
++    Params.Free;
++  end;
++  if Se.ExEx <> erNoError then
++  begin
++    if Se.ExObject <> nil then
++    begin
++      Raised := Se.ExObject;
++      Se.ExObject := nil;
++      raise Raised;
++    end;
++    raise EPSException.Create(PSErrorToString(Se.ExceptionCode, Se.ExceptionString), Se,
++      Se.ExProc, Se.ExPos);
++  end;
++end;
++
++{ The code of every method that MkMethod makes. Its first parameter is a PScriptMethodInfo. }
++{$IFDEF CPUAARCH64}
++procedure MyAllMethodsHandler; assembler; nostackframe;
++asm
++  stp x29, x30, [sp, #-16]!
++  mov x29, sp
++  sub sp, sp, #224
++  stp x0, x1, [sp]
++  stp x2, x3, [sp, #16]
++  stp x4, x5, [sp, #32]
++  stp x6, x7, [sp, #48]
++  stp d0, d1, [sp, #64]
++  stp d2, d3, [sp, #80]
++  stp d4, d5, [sp, #96]
++  stp d6, d7, [sp, #112]
++  add x9, x29, #16
++  stp x8, x9, [sp, #128]
++  stp xzr, xzr, [sp, #152]
++  stp xzr, xzr, [sp, #168]
++  stp xzr, xzr, [sp, #184]
++  mov x0, sp
++  bl HandleMethodCall
++  ldp x0, x1, [sp, #152]
++  ldp d0, d1, [sp, #168]
++  ldp d2, d3, [sp, #184]
++  mov sp, x29
++  ldp x29, x30, [sp], #16
++  ret
++end;
++{$ELSE}
++procedure MyAllMethodsHandler; assembler; nostackframe;
++asm
++  push rbp
++  mov rbp, rsp
++  sub rsp, 224
++  mov [rsp], rdi
++  mov [rsp + 8], rsi
++  mov [rsp + 16], rdx
++  mov [rsp + 24], rcx
++  mov [rsp + 32], r8
++  mov [rsp + 40], r9
++  movq qword ptr [rsp + 64], xmm0
++  movq qword ptr [rsp + 72], xmm1
++  movq qword ptr [rsp + 80], xmm2
++  movq qword ptr [rsp + 88], xmm3
++  movq qword ptr [rsp + 96], xmm4
++  movq qword ptr [rsp + 104], xmm5
++  movq qword ptr [rsp + 112], xmm6
++  movq qword ptr [rsp + 120], xmm7
++  lea rax, [rbp + 16]
++  mov [rsp + 136], rax
++  xor eax, eax
++  mov [rsp + 152], rax
++  mov [rsp + 160], rax
++  mov [rsp + 168], rax
++  mov [rsp + 176], rax
++  mov [rsp + 200], rax
++  mov rdi, rsp
++  call HandleMethodCall
++  mov rax, [rsp + 152]
++  mov rdx, [rsp + 160]
++  movq xmm0, qword ptr [rsp + 168]
++  movq xmm1, qword ptr [rsp + 176]
++  cmp qword ptr [rsp + 200], 0
++  je @@Done
++  cmp qword ptr [rsp + 200], 2
++  je @@Currency
++  fld tbyte ptr [rsp + 208]
++  jmp @@Done
++@@Currency:
++  fild qword ptr [rsp + 208]
++@@Done:
++  mov rsp, rbp
++  pop rbp
++end;
++{$ENDIF}
+diff --git a/tests/upstream/CompilerTestBase.pas b/tests/upstream/CompilerTestBase.pas
+index 07f2077..2e749e5 100644
+--- a/tests/upstream/CompilerTestBase.pas
++++ b/tests/upstream/CompilerTestBase.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ 
+ unit CompilerTestBase;
+ 
+@@ -35,8 +36,7 @@ type
+ 
+ implementation
+ 
+-uses StrUtils, SysUtils, Math,
+-  Dialogs;//,
++uses StrUtils, SysUtils, Math;//,
+     { Project Units }
+     //ifpiir_std,
+     //ifpii_std,
+@@ -64,10 +64,10 @@ procedure TCompilerTestBase.SetUp;
+ begin
+     inherited;
+     CompExec := TIFPS3CompExec.Create(nil);
+-    CompExec.OnCompile := {$IFDEF FPC}@{$ENDIF}OnCompile;
+-    CompExec.OnExecute := {$IFDEF FPC}@{$ENDIF}OnExecute;
+-    CompExec.OnCompImport := {$IFDEF FPC}@{$ENDIF}OnCompImport;
+-    CompExec.OnExecImport := {$IFDEF FPC}@{$ENDIF}OnExecImport;
++    CompExec.OnCompile := OnCompile;
++    CompExec.OnExecute := OnExecute;
++    CompExec.OnCompImport := OnCompImport;
++    CompExec.OnExecImport := OnExecImport;
+ end;
+ 
+ procedure TCompilerTestBase.TearDown;
+diff --git a/tests/upstream/CompilerTestFunctions.pas b/tests/upstream/CompilerTestFunctions.pas
+index d8240bc..ae5a35d 100644
+--- a/tests/upstream/CompilerTestFunctions.pas
++++ b/tests/upstream/CompilerTestFunctions.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ 
+ unit CompilerTestFunctions;
+ 
+@@ -52,7 +53,7 @@ type
+ 
+ implementation
+ 
+-uses StrUtils, SysUtils, Math, Dialogs;
++uses StrUtils, SysUtils, Math;
+ //,
+ //    { Project Units }
+ //    ifpiir_std,
+diff --git a/tests/upstream/CompilerTestSimple.pas b/tests/upstream/CompilerTestSimple.pas
+index dd28aca..d59820a 100644
+--- a/tests/upstream/CompilerTestSimple.pas
++++ b/tests/upstream/CompilerTestSimple.pas
+@@ -1,3 +1,4 @@
++{ Changed for Arti Studio on 2026-12-24. README.md tells how. }
+ unit CompilerTestSimple;
+ 
+ interface
+@@ -45,7 +46,7 @@ type
+ 
+ implementation
+ 
+-uses StrUtils, SysUtils, Math, Dialogs;
++uses StrUtils, SysUtils, Math;
+ //,
+ //    { Project Units }
+ //    ifpiir_std,

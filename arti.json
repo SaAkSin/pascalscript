@@ -1,0 +1,11 @@
+{
+  "name": "saaksin/pascalscript",
+  "license": "RemObjects Pascal Script License",
+  "compiler": "3.2.4",
+  "units": [
+    "src"
+  ],
+  "packages": [
+    "packages/PascalScript.dpk"
+  ]
+}
