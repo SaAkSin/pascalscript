@@ -1,3 +1,4 @@
 src/** -text
 tests/upstream/** -text
 LICENSE.md -text
+scripts/arti.patch -text
